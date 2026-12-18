@@ -24,3 +24,4 @@
 | [0003](0003-chat-never-confirms-orders.md) | AI は注文を確定せず、確定は画面の確定ボタンだけにする | 決定 |
 | [0004](0004-inventory-ledger-and-reservation.md) | 在庫は台帳 + 残高で持ち、確保は注文の確定時に条件付き UPDATE で行う | 決定 |
 | [0005](0005-mock-first-providers.md) | 決済・配達・通知・LLM は模擬を既定にし、差し替え口を残す | 決定 |
+| [0006](0006-bigquery-export-target.md) | BigQuery を分析の読み取り専用の出力先に加え、Go の並行処理で週・月の集計を作って載せる | 提案 |

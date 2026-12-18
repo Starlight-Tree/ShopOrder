@@ -1,6 +1,6 @@
 # 分析（売上・在庫・配達・顧客）
 
-テーブルは [data-model.md](data-model.md)、動きは [order-flow.md](order-flow.md)。この規模（12 店・ダミーデータ）は **Postgres だけで足りる**（設計判断。規模は未計測）。別基盤（BigQuery など）は使わない。調査の出どころ: Postgres・BigQuery の公式文書（2026-11-21、Workflow の調査。指標の定義・ABC・RFM の書き方は一般知識）。
+テーブルは [data-model.md](data-model.md)、動きは [order-flow.md](order-flow.md)。この規模（12 店・ダミーデータ）は **Postgres だけで足りる**（設計判断。規模は未計測）。別基盤（BigQuery など）は使わない（読み取り専用の出力先として BigQuery を加える案は、提案中: [ADR 0006](decisions/0006-bigquery-export-target.md)）。調査の出どころ: Postgres・BigQuery の公式文書（2026-11-21、Workflow の調査。指標の定義・ABC・RFM の書き方は一般知識）。
 
 ## 作り方
 
