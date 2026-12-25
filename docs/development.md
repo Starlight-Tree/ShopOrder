@@ -6,7 +6,24 @@
 
 コードの変更・テスト・コミットは、開発コンテナ（`.devcontainer/`）のセッションで行う。ホストでやるのは、コンテナの作成・再ビルド・起動、`migrate`・`seed`・バックアップ・ログ、`git worktree`、`.devcontainer/` の編集。
 
-構成: Compose プロジェクト `shoporder` に、アプリの 4 サービス（db・api・worker・frontend）と、`dev`（開発コンテナ）・`test-db`（使い捨ての Postgres 17。tmpfs。外へ出られないネットワーク）が載る。**開発コンテナを開いて起動するのは `dev` と `test-db` だけ**（`runServices`）。アプリの 4 サービスは、画面を見るときに、ホストで `docker compose up -d` する（既にあるコンテナは、中から `docker start shoporder-<名前>` でも起動できる）。Docker は、ホストのソケットを渡さず、専用のプロキシ（`shoporder-docker-proxy`。許可は 4 つのコンテナの start / stop / restart と、読み取りだけ）経由。名前は `shoporder-devcontainer`・`shoporder-test-db`・`shoporder-docker-proxy`、ボリュームは `shoporder-claude-config`・`shoporder-dev-node-modules`・`shoporder-dev-next`・`shoporder-playwright-browsers`（Python 時代の `shoporder-dev-venv` は、Go への置き換えで使わなくなった）。
+構成（Compose プロジェクト `shoporder`）:
+
+| サービス | コンテナ名 | 役割 | 起動 |
+|---|---|---|---|
+| `dev` | `shoporder-devcontainer` | 開発コンテナ | 開発コンテナを開いたとき |
+| `test-db` | `shoporder-test-db` | 使い捨ての Postgres 17（tmpfs。外へ出られないネットワーク） | 開発コンテナを開いたとき（`runServices`） |
+| `db`・`api`・`worker`・`frontend` | `shoporder-<サービス名>` | アプリ | 画面を見るときに、ホストで `docker compose up -d`（既にあるコンテナは、中から `docker start shoporder-<名前>` でも起動できる） |
+
+Docker は、ホストのソケットを渡さず、専用のプロキシ（`shoporder-docker-proxy`）経由。許可は、アプリの 4 つのコンテナの start / stop / restart と、読み取りだけ。
+
+| ボリューム | 中身 |
+|---|---|
+| `shoporder-claude-config` | Claude Code の設定・認証情報・履歴 |
+| `shoporder-dev-node-modules` | `frontend/node_modules` |
+| `shoporder-dev-next` | `frontend/.next` |
+| `shoporder-playwright-browsers` | E2E の Chromium |
+
+Python 時代の `shoporder-dev-venv` は、Go への置き換えで使わなくなった。
 
 **初回（ホスト → コンテナ）**
 
@@ -30,7 +47,12 @@
 
 **読み取り専用で重ねたもの**（コンテナの再作成のあとに効く）
 
-dev はワークスペース全体を書き込み可で持つが、`.devcontainer/`・`.git/hooks/`・`.git/config`・`.claude/`（`handoff/` を除く）は `:ro` で重ねてある。dev の中のコードが、ホストで承認なしに動くファイル（`initializeCommand`、プロキシの許可リスト、git のフックと設定、Claude Code のフックと許可）を書き換えられないようにするため。これらの変更はホストで行う（コンテナの中では、`git config`・`git push -u`・Claude Code の「常に許可」の保存も失敗する）。**残る経路:** `scripts/`（`.claude/settings.json` が `scripts/verify.sh` を承認なしで許可している）と `.vscode/` は書き込める。コンテナの中で触れた範囲は、コミットの前に差分で確かめる。`.git/sensitive-terms` も、コンテナから見える。ルートの `.env` と `backups/` は、空のファイルと空のフォルダーを重ねて、中から見えなくしてある（2026-12-25 に、重ねが付くことをコンテナで確かめた）。
+dev はワークスペース全体を書き込み可で持つが、次は上に重ねてある。
+
+- **読み取り専用（`:ro`）:** `.devcontainer/`・`.git/hooks/`・`.git/config`・`.claude/`（`handoff/` を除く）。変更はホストで行う（コンテナの中では、`git config`・`git push -u`・Claude Code の「常に許可」の保存も失敗する）。
+- **理由:** dev の中のコードが、ホストで承認なしに動くファイル（`initializeCommand`、プロキシの許可リスト、git のフックと設定、Claude Code のフックと許可）を書き換えられないようにするため。
+- **中から見えないもの:** ルートの `.env` と `backups/`。空のファイルと空のフォルダーを重ねてある（2026-12-25 に、重ねが付くことをコンテナで確かめた）。
+- **残る経路:** `scripts/`（`.claude/settings.json` が `scripts/verify.sh` を承認なしで許可している）と `.vscode/` は書き込める。コンテナの中で触れた範囲は、コミットの前に差分で確かめる。`.git/sensitive-terms` も、コンテナから見える。
 
 ## イメージの版
 
