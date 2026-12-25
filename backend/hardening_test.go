@@ -5,8 +5,11 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io/fs"
+	"math/big"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"sync"
@@ -91,6 +94,66 @@ func TestSeedRefusesWithoutDemoDataAllow(t *testing.T) {
 	t.Setenv("APP_ENV", "production")
 	if requireDemoDataAllowed() == "" {
 		t.Fatal("production では拒否")
+	}
+}
+
+// ---- 本文・整数の大きさ ----
+
+// 長い数字・大きな指数は、値を展開せずに、範囲の検査だけをする（小さな要求で、メモリと CPU を使わせない）。応答は、展開したときと同じ。
+func TestHugeIntegersAreNotExpanded(t *testing.T) {
+	small := func(label string, n *big.Int, sign int) {
+		t.Helper()
+		if n == nil || n.BitLen() > 128 || n.IsInt64() || n.Sign() != sign {
+			t.Errorf("%s: 展開したか、範囲の外の値になっていない", label)
+		}
+	}
+	nines := strings.Repeat("9", 100_000)
+	for _, c := range []struct {
+		raw  any
+		sign int
+	}{{json.Number("1e600000000"), 1}, {json.Number("-1e600000000"), -1}, {json.Number(nines), 1}, {json.Number("-" + nines), -1}, {json.Number(nines + ".0"), 1}, {nines, 1}, {"-" + nines, -1}} {
+		br := &bodyReader{obj: map[string]any{"qty": c.raw}}
+		n, ok := br.pyIntValue("qty", c.raw)
+		if !ok {
+			t.Fatalf("整数として読めるはず: %.20v", c.raw)
+		}
+		small(fmt.Sprintf("%.20v", c.raw), n, c.sign)
+		br = &bodyReader{obj: map[string]any{"qty": c.raw}}
+		br.intField("qty", intOpts{required: true, ge: i64(0), le: i64(maxQty)})
+		want := "less_than_equal"
+		if c.sign < 0 {
+			want = "greater_than_equal"
+		}
+		if len(br.issues) != 1 || br.issues[0].Type != want {
+			t.Errorf("%.20v: 誤り %d 件（%s のはず）", c.raw, len(br.issues), want)
+		}
+	}
+	// 64 ビットに収まる値は、先頭の 0 が長くても、そのまま読む
+	for raw, want := range map[string]int64{"9223372036854775807": 1<<63 - 1, "-9223372036854775808": -1 << 63, strings.Repeat("0", 40) + "12": 12, "1_000": 1000, "000": 0} {
+		if n, ok := parsePyInt(raw); !ok || !n.IsInt64() || n.Int64() != want {
+			t.Errorf("parsePyInt(%q) = %v", raw, n)
+		}
+	}
+}
+
+func TestBodyLimitAcceptsTheLargestValidBody(t *testing.T) {
+	s := newShop(t)
+	h := s.user()
+	thread := s.must("POST", "/api/chat/threads", h, map[string]any{"store_id": s.storeID("residential-main")}, 201)
+	post := func(content string) (int, string) {
+		req := httptest.NewRequest("POST", "/api/chat/threads/"+thread["id"].(string)+"/messages", strings.NewReader(`{"content":"`+content+`"}`))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-Dev-User", h["X-Dev-User"])
+		rec := httptest.NewRecorder()
+		s.srv.ServeHTTP(rec, req)
+		return rec.Code, rec.Body.String()
+	}
+	// いちばん大きい正しい本文: チャットの発話が上限の文字数で、すべて \u のエスケープ 2 つ（1 文字 12 バイト）
+	if code, b := post(strings.Repeat(`\ud83d\ude00`, messageMaxChars)); code != 200 {
+		t.Errorf("上限の長さの発話が通らない: %d %.200s", code, b)
+	}
+	if code, b := post(strings.Repeat("a", bodyMaxBytes)); code != 413 || !strings.Contains(b, `"code":"body_too_large"`) {
+		t.Errorf("大きすぎる本文: %d %.200s", code, b)
 	}
 }
 

@@ -16,8 +16,9 @@ const (
 	loyaltyLumiPerPoint    = 100 // 会計 100 ルミごとに 1 点
 	staffOrderListLimit    = 200
 	customerOrderListLimit = 50
-	expireBatch            = 100 // expireStale が 1 回で戻す件数の上限
-	txRetries              = 3   // デッドロック（40P01）・直列化失敗（40001）の再試行の回数
+	expireBatch            = 100      // expireStale が 1 回で戻す件数の上限
+	bodyMaxBytes           = 64 << 10 // 本文の上限（バイト）。いちばん大きい正しい本文は、チャットの発話（500 文字。すべてエスケープで書いて約 6 KB）
+	txRetries              = 3        // デッドロック（40P01）・直列化失敗（40001）の再試行の回数
 )
 
 const (

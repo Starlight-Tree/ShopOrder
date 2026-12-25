@@ -70,6 +70,8 @@ var messages = map[string]string{
 	"pin_invalid":                 "暗証コードが違います。",
 	"pin_locked":                  "暗証コードを続けて間違えたため、この配達は止まりました。店に連絡してください。",
 	"pin_expired":                 "暗証コードの有効期限が切れました。店に連絡してください。",
+	// 本文の大きさ
+	"body_too_large": "送る内容が大きすぎます。",
 	// 予期しない失敗
 	"internal_error": "サーバーでエラーが起きました。時間をおいてもう一度お試しください。",
 	// チャット（app/chat/errors.py）

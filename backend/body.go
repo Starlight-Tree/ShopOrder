@@ -22,11 +22,14 @@ type jsonBody struct {
 	nonJS bool // Content-Type が JSON でない（FastAPI は、本文を文字列のまま扱う）
 }
 
-// readJSONBody は、本文を読み、JSON として解析する。構文の誤りは 422（json_invalid）、UTF-8 でない本文は 400。
+// readJSONBody は、本文を読み、JSON として解析する。上限（bodyMaxBytes）を超える本文は 413、構文の誤りは 422（json_invalid）、UTF-8 でない本文は 400。
 func readJSONBody(r *http.Request) (jsonBody, *httpError) {
-	raw, err := io.ReadAll(io.LimitReader(r.Body, 8<<20))
+	raw, err := io.ReadAll(io.LimitReader(r.Body, bodyMaxBytes+1))
 	if err != nil {
 		return jsonBody{}, newHTTPError(http.StatusBadRequest, "There was an error parsing the body")
+	}
+	if len(raw) > bodyMaxBytes {
+		fail(http.StatusRequestEntityTooLarge, "body_too_large")
 	}
 	var b jsonBody
 	b.raw = string(raw)

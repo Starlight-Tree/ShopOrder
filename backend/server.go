@@ -113,14 +113,27 @@ func parsePyInt(raw string) (*big.Int, bool) {
 	if hasFrac && (frac == "" || strings.Trim(frac, "0") != "") {
 		return nil, false
 	}
-	n, ok := new(big.Int).SetString(strings.ReplaceAll(intPart, "_", ""), 10)
-	if !ok {
-		return nil, false
-	}
+	n := decimalInt(strings.ReplaceAll(intPart, "_", ""))
 	if negative {
 		n.Neg(n)
 	}
 	return n, true
+}
+
+// maxIntDigits は、整数として展開する桁数の上限（int64 は 19 桁まで）。
+const maxIntDigits = 20
+
+// decimalInt は数字の列（0-9 だけ）を整数にする。桁数の上限を超える値は 10 の 20 乗にする: 範囲（ge・le）と 64 ビットの検査の結果は変わらず、長い数字の展開に CPU を使わない。
+func decimalInt(digits string) *big.Int {
+	digits = strings.TrimLeft(digits, "0")
+	if digits == "" {
+		return new(big.Int)
+	}
+	if len(digits) > maxIntDigits {
+		digits = "1" + strings.Repeat("0", maxIntDigits)
+	}
+	n, _ := new(big.Int).SetString(digits, 10)
+	return n
 }
 
 func digitsWithUnderscores(s string) bool {

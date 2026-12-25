@@ -143,13 +143,16 @@ func (br *bodyReader) pyIntValue(name string, raw any) (*big.Int, bool) {
 	switch x := raw.(type) {
 	case json.Number:
 		s := x.String()
-		if n, ok := new(big.Int).SetString(s, 10); ok {
-			return n, true
+		if !strings.ContainsAny(s, ".eE") {
+			return parsePyInt(s) // JSON の整数の表記は、必ず読める
 		}
 		f, _, err := big.ParseFloat(s, 10, 200, big.ToNearestEven)
 		if err != nil || !f.IsInt() {
 			br.add("int_from_float", name, "Input should be a valid integer, got a number with a fractional part", raw)
 			return nil, false
+		}
+		if f.MantExp(nil) > 64 { // 64 ビットを超える値は展開しない（1e600000000 は 200 MiB を超える）。符号だけ残す
+			return new(big.Int).Lsh(big.NewInt(int64(f.Sign())), 64), true
 		}
 		n, _ := f.Int(nil)
 		return n, true
