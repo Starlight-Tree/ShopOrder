@@ -30,19 +30,19 @@ type Props = {
 export function OrderBoard({ orders, errorMessage, now, utcOffsetHours, stores, showStoreSelect, selectedStoreId, onTransition }: Props) {
   const router = useRouter();
   const refresh = useAutoRefresh();
-  const [pendingId, setPendingId] = useState<string | null>(null);
+  const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(new Set()); // 応答を待っている注文。続けて別の注文も操作できるので、複数
   const [notice, setNotice] = useState<BoardMessage | null>(null);
   const groups = orders ? groupByStatus(orders) : null;
 
   async function act(order: StaffOrder, action: StaffAction, reason?: string): Promise<boolean> {
-    setPendingId(order.public_id);
+    setPendingIds((ids) => new Set(ids).add(order.public_id));
     let result: TransitionResult;
     try {
       result = await onTransition({ publicId: order.public_id, action, reason });
     } catch {
       result = { ok: false, kind: 'error', message: MSG.generic };
     }
-    setPendingId(null);
+    setPendingIds((ids) => new Set([...ids].filter((id) => id !== order.public_id)));
     if (result.ok) {
       setNotice({ kind: 'ok', text: transitionSuccessMessage(order.pickup_no, action) });
       return true;
@@ -82,7 +82,7 @@ export function OrderBoard({ orders, errorMessage, now, utcOffsetHours, stores, 
                 ) : (
                   <ul className="st-card-list">
                     {list.map((order) => (
-                      <OrderCard key={order.public_id} order={order} now={now} utcOffsetHours={utcOffsetHours} busy={pendingId === order.public_id} onAct={act} />
+                      <OrderCard key={order.public_id} order={order} now={now} utcOffsetHours={utcOffsetHours} busy={pendingIds.has(order.public_id)} onAct={act} />
                     ))}
                   </ul>
                 )}

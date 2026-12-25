@@ -136,6 +136,25 @@ describe('操作ボタン（allowed_actions）', () => {
     await act(async () => release({ ok: true }));
     expect(screen.getByRole('button', { name: '受ける' })).toBeEnabled();
   });
+
+  it('2 枚を続けて操作しても、応答が返るまでは、それぞれのボタンを押せない', async () => {
+    const resolvers: Record<string, (r: TransitionResult) => void> = {};
+    const onTransition = vi.fn((input: TransitionInput) => new Promise<TransitionResult>((resolve) => { resolvers[input.publicId] = resolve; }));
+    renderBoard({
+      orders: [order({ public_id: 'A0000001', pickup_no: 1, status: 'paid' }), order({ public_id: 'A0000002', pickup_no: 2, status: 'paid' })],
+      onTransition,
+    });
+    const accept = (no: number) => within(screen.getByRole('article', { name: `受け取り番号 ${no}` })).getByRole('button', { name: '受ける' });
+    fireEvent.click(accept(1));
+    fireEvent.click(accept(2));
+    expect(accept(1)).toBeDisabled();
+    expect(accept(2)).toBeDisabled();
+    await act(async () => resolvers.A0000002!({ ok: true }));
+    expect(accept(2)).toBeEnabled();
+    expect(accept(1)).toBeDisabled();
+    await act(async () => resolvers.A0000001!({ ok: true }));
+    expect(accept(1)).toBeEnabled();
+  });
 });
 
 describe('取消し（理由が必須）', () => {
