@@ -38,7 +38,7 @@ export function Tiles({ overview }: { overview: Overview }) {
         <li className="mg-tile">
           <p className="mg-tile-label">対応中の注文</p>
           <p className="mg-tile-value">{count(overview.in_progress, ' 件')}</p>
-          <p className="mg-tile-sub">受付〜準備完了（宅配は後の段階）</p>
+          <p className="mg-tile-sub">受付〜準備完了・配達中</p>
         </li>
       </ul>
       <p className="mg-note">
