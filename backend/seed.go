@@ -27,6 +27,7 @@ func staffPassword() string {
 
 // resetOrder はリセットで消す順（外部キーの子から親へ）。台帳（stock_movements・order_events）は、SET LOCAL shop_order.allow_ledger_reset = 'on' のときだけ消せる。
 var resetOrder = []string{
+	"chat_tool_calls", "chat_messages", "chat_threads", "chat_usage",
 	"loyalty_ledger", "stock_reservation_lines", "stock_reservations", "payments", "idempotency_keys", "order_events", "order_items", "deliveries", "orders",
 	"store_order_counters", "checkout_proposals", "cart_items", "carts", "addresses", "delivery_slots", "users", "staff_sessions", "staff_login_attempts",
 	"couriers", "staff_accounts",

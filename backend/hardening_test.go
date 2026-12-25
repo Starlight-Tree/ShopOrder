@@ -510,6 +510,37 @@ func TestSeedRerunKeepsStockAndResetRebuilds(t *testing.T) {
 	}
 }
 
+func TestSeedResetWorksAfterChatWasUsed(t *testing.T) {
+	s := newShop(t)
+	h := s.user()
+	thread := s.must("POST", "/api/chat/threads", h, map[string]any{"store_id": s.storeID("residential-main")}, 201)
+	if code, b, _ := s.do("POST", "/api/chat/threads/"+thread["id"].(string)+"/messages", h, map[string]any{"content": "メニューを教えて"}); code != 200 {
+		t.Fatalf("発話: %d %.200s", code, b)
+	}
+	rows := func(table string) int {
+		return inTx(func(tx *tx) int { return tx.one("SELECT count(*) AS n FROM " + table).i("n") })
+	}
+	tables := []string{"chat_threads", "chat_messages", "chat_tool_calls", "chat_usage"}
+	for _, tb := range tables {
+		if rows(tb) == 0 {
+			t.Fatalf("前提: %s に行があるはず", tb)
+		}
+	}
+	defer func() {
+		if rec := recover(); rec != nil {
+			t.Fatalf("--reset が失敗した: SQLSTATE %s", pgCode(rec))
+		}
+	}()
+	if _, err := seedDemo(seedOptions{reset: true}); err != nil {
+		t.Fatal(err)
+	}
+	for _, tb := range tables {
+		if n := rows(tb); n != 0 {
+			t.Errorf("%s に %d 行残った", tb, n)
+		}
+	}
+}
+
 // ---- 同時実行 ----
 
 func raceOrders(t *testing.T, s *testShop, store, item string, stock, users int) ([]map[string]string, []int, []map[string]any) {
