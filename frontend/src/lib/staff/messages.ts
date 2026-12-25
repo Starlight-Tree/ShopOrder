@@ -16,6 +16,8 @@ export const MSG = {
   invalidInput: '入力内容を確かめてください',
   unreachable: 'API に接続できません。しばらくしてから、もう一度お試しください',
   generic: 'うまくいきませんでした。もう一度お試しください',
+  cancelHintHeld: '取り消すと、返金と在庫の確保の取り消しが行われます。',
+  cancelHintUsed: '取り消すと、返金が行われます。準備のために使った在庫は戻りません。',
   cancelReasonRequired: '取消しの理由を入力してください（100 文字まで）',
 } as const;
 

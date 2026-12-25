@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StaffOrder } from '../../lib/contract';
 import { dispatchOrder } from '../../lib/staff/dispatch-fixtures';
+import { DISPATCH_MSG } from '../../lib/staff/dispatch-messages';
 import { NOW, order } from '../../lib/staff/test-fixtures';
 import type { TransitionInput, TransitionResult } from '../../lib/staff/types';
 import { OrderBoard } from './OrderBoard';
@@ -189,6 +190,24 @@ describe('取消し（理由が必須）', () => {
     expect(screen.getByLabelText('取消しの理由（必須）')).toHaveValue('材料切れ');
     fireEvent.click(screen.getByRole('button', { name: 'やめる' }));
     expect(screen.queryByLabelText('取消しの理由（必須）')).toBeNull();
+  });
+});
+
+describe('取消しの案内（在庫が戻るかどうか）', () => {
+  const hintOf = (o: StaffOrder) => {
+    renderBoard({ orders: [o] });
+    fireEvent.click(screen.getByRole('button', { name: '取消し' }));
+    return screen.getByText(/^取り消すと、/).textContent;
+  };
+  it('調理の前（受付待ち・受付済み）は、在庫の確保が戻る', () => {
+    expect(hintOf(order({ status: 'accepted', allowed_actions: ['start', 'cancel'] }))).toContain('在庫の確保の取り消し');
+  });
+  it.each(['preparing', 'ready'] as const)('調理を始めたあと（%s）は、使った在庫は戻らない', (status) => {
+    const hint = hintOf(order({ status, allowed_actions: ['cancel'] }));
+    expect(hint).toBe('取り消すと、返金が行われます。準備のために使った在庫は戻りません。');
+  });
+  it('宅配は、配車ボードと同じ文', () => {
+    expect(hintOf(dispatchOrder({ status: 'ready', allowed_actions: ['cancel'] }))).toBe(DISPATCH_MSG.cancelHint);
   });
 });
 

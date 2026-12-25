@@ -3,6 +3,8 @@ import Link from 'next/link';
 import { useState } from 'react';
 import type { StaffAction, StaffOrder } from '../../lib/contract';
 import { DEFAULT_UTC_OFFSET_HOURS, DELIVERY_STATUS_LABELS, deliveryOf, slotText } from '../../lib/staff/dispatch';
+import { DISPATCH_MSG } from '../../lib/staff/dispatch-messages';
+import { MSG } from '../../lib/staff/messages';
 import { actionButtons, elapsedMinutes, formatElapsed, isOverdue, OVERDUE_MINUTES } from '../../lib/staff/orders';
 import { OrderItems } from './BoardParts';
 import { CancelForm } from './dispatch/CancelForm';
@@ -30,6 +32,9 @@ export function OrderCard({ order, now, utcOffsetHours = DEFAULT_UTC_OFFSET_HOUR
   const overdue = delivery === null && isOverdue(minutes);
   const buttons = actionButtons(order.allowed_actions ?? []);
   const [cancelOpen, setCancelOpen] = useState(false);
+  // 調理を始めると原材料を使うので、取り消しても在庫は戻らない
+  const stockUsed = order.status === 'preparing' || order.status === 'ready';
+  const cancelHint = !stockUsed ? MSG.cancelHintHeld : delivery ? DISPATCH_MSG.cancelHint : MSG.cancelHintUsed;
 
   return (
     <li className={`st-card${overdue ? ' is-overdue' : ''}`} data-status={order.status}>
@@ -84,7 +89,7 @@ export function OrderCard({ order, now, utcOffsetHours = DEFAULT_UTC_OFFSET_HOUR
         {cancelOpen ? (
           <CancelForm
             busy={busy}
-            hint="取り消すと、返金と在庫の確保の取り消しが行われます。"
+            hint={cancelHint}
             onSubmit={(reason) => onAct(order, 'cancel', reason)}
             onClose={() => setCancelOpen(false)}
           />

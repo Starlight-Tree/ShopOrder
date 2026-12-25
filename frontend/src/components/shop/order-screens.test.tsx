@@ -143,6 +143,8 @@ describe('注文の画面', () => {
     view({ status: 'cancelled', can_pay: false, can_cancel: false, cancel_reason: 'payment_declined', reservation_expires_at: null });
     expect(screen.queryByRole('list', { name: '注文の進み' })).toBeNull();
     expect(screen.getByRole('heading', { name: 'この注文は取消されました' })).toBeInTheDocument();
+    expect(screen.getByText('支払い済みの場合は、返金されます。')).toBeInTheDocument();
+    expect(screen.queryByText(/在庫/)).toBeNull(); // 調理を始めたあとの取消しでは、在庫は戻らない
     expect(screen.getByText('理由：お支払いに失敗したため')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '支払う（模擬）' })).toBeNull();
     expect(screen.queryByText(/秒ごとに自動で更新/)).toBeNull();

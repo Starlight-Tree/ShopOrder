@@ -98,7 +98,7 @@ export function OrderView({
         <section className="shop-panel shop-cancelled" aria-labelledby="cancelled-title">
           <h2 id="cancelled-title">この注文は取消されました</h2>
           {reason ? <p>理由：{reason}</p> : null}
-          <p className="muted">在庫の確保は戻されています。支払い済みだった場合は、返金されます。</p>
+          <p className="muted">支払い済みの場合は、返金されます。</p>
         </section>
       ) : (
         <OrderStepper status={order.status} events={order.events} fulfillment={order.fulfillment} />
