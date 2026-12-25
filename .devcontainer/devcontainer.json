@@ -16,9 +16,10 @@
 	// プロキシを起動し、ネットワーク shoporder-dev を作る。
 	"initializeCommand": "docker volume create shoporder-claude-config >/dev/null && docker compose -f .devcontainer/docker-proxy/compose.yml up -d",
 	// Node は .node-version、Go は backend/go.mod と同じ。Python は .claude/hooks（python3 で動くフック）のために残す。
+	// Python の道具（pipx・ruff など）は使わないので入れない。版を固定せずに入れる作りで、pipx 1.22.0 では作成が止まった（2026-12-25）。
 	"features": {
 		"ghcr.io/devcontainers/features/node:2": { "version": "24" },
-		"ghcr.io/devcontainers/features/python:1": { "version": "3.13" },
+		"ghcr.io/devcontainers/features/python:1": { "version": "3.13", "installTools": false },
 		"ghcr.io/devcontainers/features/go:1": { "version": "1.26.10" }
 	},
 	// 環境変数（DOCKER_HOST・TEST_DATABASE_URL など）は ./docker-compose.yml の dev の environment に置く
