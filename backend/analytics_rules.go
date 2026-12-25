@@ -5,7 +5,6 @@ package main
 import (
 	"regexp"
 	"sort"
-	"strconv"
 )
 
 const (
@@ -378,5 +377,3 @@ func bucketPoints(points []dayPoint, grain string) []bucketPoint {
 	}
 	return out
 }
-
-func itoaInt(n int) string { return strconv.Itoa(n) }

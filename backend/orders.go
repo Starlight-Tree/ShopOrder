@@ -10,11 +10,11 @@ package main
 
 import (
 	"crypto/rand"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"math/big"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -62,19 +62,10 @@ var allStatuses = []string{"placed", "paid", "accepted", "preparing", "ready", "
 // staffVisibleStatuses はスタッフが一覧で指定できる状態（P1 の店頭）。placed（支払い前）は店が見ない。
 var staffVisibleStatuses = []string{"paid", "accepted", "preparing", "ready", "completed", "cancelled"}
 
-func contains(list []string, s string) bool {
-	for _, x := range list {
-		if x == s {
-			return true
-		}
-	}
-	return false
-}
-
 const publicIDAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789" // 紛らわしい I・O・0・1 を除く
 
 func checkTransition(from, to, actor, code string) {
-	if !contains(transitions[transitionKey{from, to}], actor) {
+	if !slices.Contains(transitions[transitionKey{from, to}], actor) {
 		fail(409, code)
 	}
 }
@@ -84,7 +75,7 @@ func staffAllowedActions(status, fulfillment string) []string {
 	actions := []string{}
 	for _, name := range staffActionOrder {
 		a := staffActions[name]
-		if a.from == status && contains(transitions[transitionKey{a.from, a.to}], "staff") && !(fulfillment == "delivery" && name == "complete") {
+		if a.from == status && slices.Contains(transitions[transitionKey{a.from, a.to}], "staff") && !(fulfillment == "delivery" && name == "complete") {
 			actions = append(actions, name)
 		}
 	}
@@ -96,7 +87,7 @@ func staffAllowedActions(status, fulfillment string) []string {
 			actions = append(actions, "redeliver")
 		}
 	}
-	if contains(transitions[transitionKey{status, "cancelled"}], "staff") {
+	if slices.Contains(transitions[transitionKey{status, "cancelled"}], "staff") {
 		actions = append(actions, "cancel")
 	}
 	return actions
@@ -129,15 +120,13 @@ func numberQuestionMarks(sql string) string {
 		if sql[i] == '?' {
 			n++
 			b.WriteString("$")
-			b.WriteString(itoa(n))
+			b.WriteString(strconv.Itoa(n))
 			continue
 		}
 		b.WriteByte(sql[i])
 	}
 	return b.String()
 }
-
-func itoa(n int) string { return big.NewInt(int64(n)).String() }
 
 // fetchOrders は where（? のパラメーター）・orderBy は、このファイルの固定の文字列だけ（値は params で渡す）。
 func fetchOrders(t *tx, where string, params []any, orderBy string, limit int) []row {
@@ -233,7 +222,7 @@ func assembleStaffOrders(t *tx, rows []row, now time.Time) []staffOrderOut {
 			SubtotalLumi: r.i("subtotal_lumi"), DeliveryFeeLumi: r.i("delivery_fee_lumi"), TotalLumi: r.i("total_lumi"),
 			PlacedAt: isoTime(r.t("placed_at")), ReservationExpiresAt: isoTimePtr(expires),
 			Events: parts.events[id], CancelReason: r.sN("cancel_reason"),
-			CanPay: false, CanCancel: contains(actions, "cancel"), AllowedActions: actions, Delivery: deliveries[id],
+			CanPay: false, CanCancel: slices.Contains(actions, "cancel"), AllowedActions: actions, Delivery: deliveries[id],
 		})
 	}
 	return out
@@ -262,10 +251,16 @@ func orderScope(staffStoreID *int) (string, []any) {
 	return "true", nil
 }
 
+// 顧客の注文の一覧（画面とチャット）の条件と並び（新しい順）。
+const (
+	customerOrdersWhere = "o.user_id = ?"
+	customerOrdersOrder = "o.placed_at DESC, o.id DESC"
+)
+
 func listOrdersForCustomer(customerID int) []orderSummaryOut {
 	expireStale()
 	rows := inTx(func(t *tx) []row {
-		return fetchOrders(t, "o.user_id = ?", []any{customerID}, "o.placed_at DESC, o.id DESC", customerOrderListLimit)
+		return fetchOrders(t, customerOrdersWhere, []any{customerID}, customerOrdersOrder, customerOrderListLimit)
 	})
 	out := make([]orderSummaryOut, 0, len(rows))
 	for _, r := range rows {
@@ -275,6 +270,15 @@ func listOrdersForCustomer(customerID int) []orderSummaryOut {
 		})
 	}
 	return out
+}
+
+// recentOrdersForCustomer は自分の注文の詳細を、新しい順に limit 件まで（チャットの list_my_orders）。
+func recentOrdersForCustomer(customerID, limit int) []orderOut {
+	expireStale()
+	return inTx(func(t *tx) []orderOut {
+		rows := fetchOrders(t, customerOrdersWhere, []any{customerID}, customerOrdersOrder, limit)
+		return assembleCustomerOrders(t, rows, utcNow())
+	})
 }
 
 func getOrderForCustomer(customerID int, publicID string) orderOut {
@@ -307,11 +311,11 @@ func lockOrder(t *tx, publicID string, userID, storeID *int) row {
 	params := []any{publicID}
 	if userID != nil {
 		params = append(params, *userID)
-		sql += " AND user_id = $" + itoa(len(params))
+		sql += " AND user_id = $" + strconv.Itoa(len(params))
 	}
 	if storeID != nil {
 		params = append(params, *storeID)
-		sql += " AND store_id = $" + itoa(len(params))
+		sql += " AND store_id = $" + strconv.Itoa(len(params))
 	}
 	r := t.one(sql+" FOR UPDATE", params...)
 	if r == nil {
@@ -413,8 +417,7 @@ func expireStale() (count int) {
 // placeOrder は (注文, 新しく作ったか)。同じキー・同じ本文の再送は、同じ注文を返す（created=false）。
 func placeOrder(customerID int, key, proposalID string) (orderOut, bool) {
 	expireStale()
-	sum := sha256.Sum256([]byte("POST /api/orders " + proposalID))
-	requestHash := hex.EncodeToString(sum[:])
+	requestHash := sha256Hex([]byte("POST /api/orders " + proposalID))
 	type result struct {
 		order   orderOut
 		created bool
@@ -499,7 +502,7 @@ func placeOrderOnce(customerID int, key, requestHash, proposalID string) (orderO
 		}
 		recipeMap := recipes(t, ids)
 		need := requirements(ol, recipeMap)
-		if short := reserveStock(t, cart.i("store_id"), need, "order", publicID, "customer:"+itoa(customerID), now); short != nil {
+		if short := reserveStock(t, cart.i("store_id"), need, "order", publicID, "customer:"+strconv.Itoa(customerID), now); short != nil {
 			fail(409, "sold_out", kv{"item_name", firstLineUsing(lines, recipeMap, map[int]bool{short.itemID: true})})
 		}
 
@@ -528,7 +531,7 @@ func placeOrderOnce(customerID int, key, requestHash, proposalID string) (orderO
 		for _, itemID := range sortedKeys(need) {
 			t.exec("INSERT INTO stock_reservation_lines (reservation_id, item_id, qty) VALUES ($1, $2, $3)", reservationID, itemID, need[itemID])
 		}
-		orderEvent(t, orderID, nil, "placed", "customer", ptr(itoa(customerID)), nil, now)
+		orderEvent(t, orderID, nil, "placed", "customer", ptr(strconv.Itoa(customerID)), nil, now)
 
 		// 許可証を使用済みにして、カートを空にする（版も上げる）
 		t.exec("UPDATE checkout_proposals SET used_at = $1 WHERE id = $2", now, proposal.s("id"))
@@ -595,7 +598,7 @@ func cancelByCustomer(customerID int, publicID string) orderOut {
 		now := utcNow()
 		return inTx(func(t *tx) orderOut {
 			o := lockOrder(t, publicID, &customerID, nil)
-			cancelOrder(t, o, "customer", ptr(itoa(customerID)), "customer_request", "released", now)
+			cancelOrder(t, o, "customer", ptr(strconv.Itoa(customerID)), "customer_request", "released", now)
 			return oneCustomerOrder(t, "o.id = ?", []any{o.i("id")}, now)
 		})
 	})
@@ -611,7 +614,7 @@ func staffTransition(staffID int, staffStoreID *int, publicID, action string, re
 			s := pyStrip(*reason)
 			rsn = &s
 		}
-		actorID := itoa(staffID)
+		actorID := strconv.Itoa(staffID)
 		return inTx(func(t *tx) staffOrderOut {
 			o := lockOrder(t, publicID, nil, staffStoreID)
 			if action == "cancel" {

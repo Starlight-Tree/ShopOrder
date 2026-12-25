@@ -66,11 +66,11 @@ func (s *server) deleteAddressH(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) zonesH(w http.ResponseWriter, r *http.Request) {
 	var v validation
-	storeID := intPtr(v.queryInt(r, "store_id", i64(1), nil))
+	storeID := v.queryStoreID(r)
 	v.finish(nil)
 	out := inTx(func(t *tx) []zoneOut {
-		if storeID != nil && loadStore(t, *storeID) == nil {
-			fail(404, "store_not_found")
+		if storeID != nil {
+			requireStore(t, *storeID)
 		}
 		return listZones(t, storeID)
 	})
@@ -94,11 +94,7 @@ func (s *server) slotsH(w http.ResponseWriter, r *http.Request) {
 	v.finish(nil)
 	now := utcNow()
 	out := inTx(func(t *tx) slotListOut {
-		store := loadStore(t, int(storeID))
-		if store == nil {
-			fail(404, "store_not_found")
-		}
-		return listSlots(t, store, day, zoneID, now)
+		return listSlots(t, requireStore(t, int(storeID)), day, zoneID, now)
 	})
 	writeJSON(w, http.StatusOK, out, nil)
 }
@@ -106,7 +102,7 @@ func (s *server) slotsH(w http.ResponseWriter, r *http.Request) {
 func (s *server) couriersH(w http.ResponseWriter, r *http.Request) {
 	staff := orderStaff(r)
 	var v validation
-	storeID := intPtr(v.queryInt(r, "store_id", i64(1), nil))
+	storeID := v.queryStoreID(r)
 	v.finish(nil)
 	writeJSON(w, http.StatusOK, listCourierOuts(resolveStore(staff, storeID, false)), nil)
 }
@@ -115,38 +111,10 @@ func (s *server) deliveriesH(w http.ResponseWriter, r *http.Request) {
 	staff := orderStaff(r)
 	var v validation
 	status := v.queryStringMax(r, "status", 200)
-	storeID := intPtr(v.queryInt(r, "store_id", i64(1), nil))
+	storeID := v.queryStoreID(r)
 	v.finish(nil)
-	statuses := defaultDispatchStatuses
-	if status != nil && *status != "" {
-		statuses = nil
-		for _, p := range splitComma(*status) {
-			statuses = append(statuses, p)
-		}
-	}
-	if len(statuses) == 0 {
-		fail(422, "invalid_status")
-	}
-	for _, st := range statuses {
-		if !contains(allStatuses, st) {
-			fail(422, "invalid_status")
-		}
-	}
+	statuses := statusFilter(status, defaultDispatchStatuses, allStatuses)
 	writeJSON(w, http.StatusOK, dispatchBoard(resolveStore(staff, storeID, false), statuses), nil)
-}
-
-func splitComma(s string) []string {
-	var out []string
-	start := 0
-	for i := 0; i <= len(s); i++ {
-		if i == len(s) || s[i] == ',' {
-			if p := pyStrip(s[start:i]); p != "" {
-				out = append(out, p)
-			}
-			start = i + 1
-		}
-	}
-	return out
 }
 
 func (s *server) assignH(w http.ResponseWriter, r *http.Request) {

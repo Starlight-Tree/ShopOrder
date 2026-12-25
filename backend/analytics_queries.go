@@ -4,7 +4,10 @@ package main
 // 当日だけ、元データ（analytics のビュー）から都度。指標の定義は docs/metrics.md。店の範囲（store_id）の権限の確認は、呼ぶ側（routes_analytics.go）。
 // 顧客の人数のセルは、5 人未満を出さない（suppressCells）。顧客は仮名 ID だけを読む（仮名 ID と users の対応の表は読まない）。
 
-import "sort"
+import (
+	"sort"
+	"strconv"
+)
 
 var inProgressStatuses = []string{"paid", "accepted", "preparing", "ready", "assigned", "picked_up", "delivering"}
 
@@ -542,7 +545,7 @@ func analyticsCustomers(t *tx, today dateOnly) customersOut {
 		gridCounts[[2]int{r.i("r_score"), r.i("f_score")}] = r.i("n")
 	}
 	var gridCells []cellKV
-	gridKey := func(r, f int) string { return "(" + itoaInt(r) + ", " + itoaInt(f) + ")" }
+	gridKey := func(r, f int) string { return "(" + strconv.Itoa(r) + ", " + strconv.Itoa(f) + ")" }
 	for _, r := range []int{3, 2, 1} {
 		for _, f := range []int{1, 2, 3} {
 			gridCells = append(gridCells, cellKV{gridKey(r, f), gridCounts[[2]int{r, f}]})

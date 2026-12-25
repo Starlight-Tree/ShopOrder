@@ -74,10 +74,7 @@ func createChatThread(userID, storeID int) chatThreadOut {
 	purgeExpiredChats(purgeBatch) // 期限切れのスレッドを、アクセスのついでに消す（worker が無くても、保存期間が守られる）
 	now, local := utcNow(), localNow()
 	return inTx(func(t *tx) chatThreadOut {
-		store := loadStore(t, storeID)
-		if store == nil {
-			fail(404, "store_not_found")
-		}
+		store := requireStore(t, storeID)
 		bumpChatUsage(t, userID, local, "threads", dailyThreadsPerUser)
 		r := t.one("INSERT INTO chat_threads (user_id, store_id, created_at, last_activity_at) VALUES ($1, $2, $3, $4) RETURNING id, created_at", userID, storeID, now, now)
 		return chatThreadOut{ID: r.s("id"), Store: storeRef{ID: store.i("id"), Name: store.s("name")}, CreatedAt: isoTime(r.t("created_at"))}

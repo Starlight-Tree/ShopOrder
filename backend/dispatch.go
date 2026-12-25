@@ -7,7 +7,9 @@ package main
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -37,10 +39,10 @@ func moveOrder(t *tx, order row, toStatus, actorType string, actorID, reason *st
 	args := []any{toStatus}
 	for _, e := range extra {
 		args = append(args, e.Value)
-		sets = append(sets, e.Key+" = $"+itoa(len(args)))
+		sets = append(sets, e.Key+" = $"+strconv.Itoa(len(args)))
 	}
 	args = append(args, order.i("id"))
-	t.exec("UPDATE orders SET "+strings.Join(sets, ", ")+" WHERE id = $"+itoa(len(args)), args...)
+	t.exec("UPDATE orders SET "+strings.Join(sets, ", ")+" WHERE id = $"+strconv.Itoa(len(args)), args...)
 	from := order.s("status")
 	orderEvent(t, order.i("id"), &from, toStatus, actorType, actorID, reason, now)
 	order["status"] = toStatus
@@ -68,7 +70,7 @@ func ownDelivery(t *tx, courier staffUser, publicID string) (row, row) {
 // ---- 店: 割り当て ----
 
 func doAssign(t *tx, order, d row, courierID int, actorType string, actorID *string, now time.Time) {
-	reason := ptr("courier:" + itoa(courierID))
+	reason := ptr("courier:" + strconv.Itoa(courierID))
 	switch order.s("status") {
 	case "ready":
 		moveOrder(t, order, "assigned", actorType, actorID, reason, now)
@@ -97,7 +99,7 @@ func assignOrder(staff staffUser, publicID string, courierID int) staffOrderOut 
 		if !courier.b("is_on_duty") {
 			fail(409, "courier_off_duty")
 		}
-		doAssign(t, order, d, courierID, "staff", ptr(itoa(staff.id)), now)
+		doAssign(t, order, d, courierID, "staff", ptr(strconv.Itoa(staff.id)), now)
 		return oneStaffOrder(t, "o.id = ?", []any{order.i("id")}, now)
 	})
 }
@@ -162,7 +164,7 @@ func courierAction(courier staffUser, publicID, action, pin, reason string) cour
 	var view courierDeliveryOut
 	withTx(func(t *tx) {
 		order, d := ownDelivery(t, courier, publicID)
-		actor := ptr(itoa(courier.id))
+		actor := ptr(strconv.Itoa(courier.id))
 		switch action {
 		case "pickup":
 			doPickup(t, order, d, "staff", actor, now)
@@ -257,7 +259,7 @@ func redeliverOrder(staff staffUser, publicID string, slotID *int) staffOrderOut
 		t.exec("UPDATE deliveries SET slot_id = $1, status = 'pending', courier_id = NULL, attempt = attempt + 1, failure_reason = NULL, failed_at = NULL, "+
 			"pin_nonce = NULL, pin_hash = NULL, pin_attempts = 0, pin_expires_at = NULL, assigned_at = NULL, picked_up_at = NULL, departed_at = NULL "+
 			"WHERE id = $2", newID, d.i("id"))
-		moveOrder(t, order, "ready", "staff", ptr(itoa(staff.id)), ptr("redelivery"), now)
+		moveOrder(t, order, "ready", "staff", ptr(strconv.Itoa(staff.id)), ptr("redelivery"), now)
 		return oneStaffOrder(t, "o.id = ?", []any{order.i("id")}, now)
 	})
 }
@@ -331,7 +333,7 @@ func mockTick(now time.Time) int {
 					return
 				}
 				d := lockDelivery(t, locked.i("id"))
-				if !contains(activeStatuses, d.s("status")) {
+				if !slices.Contains(activeStatuses, d.s("status")) {
 					return
 				}
 				mockStep(t, locked, d, now)

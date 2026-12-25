@@ -7,6 +7,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"sync"
 	"sync/atomic"
@@ -85,7 +86,7 @@ func buildTemplate(t *testing.T, admin string) error {
 	if err != nil {
 		return err
 	}
-	if code, err := applyMigrations(ctx, url, false, devNull{}); err != nil || code != 0 {
+	if code, err := applyMigrations(ctx, url, false, io.Discard); err != nil || code != 0 {
 		return fmt.Errorf("マイグレーションに失敗しました: %v", err)
 	}
 	pool, err := openPool(ctx, url, 2)

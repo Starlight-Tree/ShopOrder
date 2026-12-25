@@ -5,6 +5,7 @@ package main
 
 import (
 	"net/http"
+	"slices"
 )
 
 var (
@@ -15,8 +16,8 @@ var (
 // analyticsScope は見られる店を決める。店つきのアカウントは自店だけ（他店は 404）。店の無い店長は、store_id で絞れる（無ければ全店）。
 func analyticsScope(t *tx, staff staffUser, storeID *int) *int {
 	sid := resolveStore(staff, storeID, false)
-	if sid != nil && loadStore(t, *sid) == nil {
-		fail(404, "store_not_found")
+	if sid != nil {
+		requireStore(t, *sid)
 	}
 	return sid
 }
@@ -35,7 +36,7 @@ func (s *server) routesAnalytics() {
 func (s *server) overviewH(w http.ResponseWriter, r *http.Request) {
 	staff := orderStaff(r)
 	var v validation
-	storeID := intPtr(v.queryInt(r, "store_id", i64(1), nil))
+	storeID := v.queryStoreID(r)
 	v.finish(nil)
 	out := inTx(func(t *tx) overviewOut {
 		sid := analyticsScope(t, staff, storeID)
@@ -51,14 +52,14 @@ func (s *server) salesH(w http.ResponseWriter, r *http.Request) {
 	var v validation
 	grain := "day"
 	if vals, ok := r.URL.Query()["grain"]; ok {
-		if !contains([]string{"day", "week", "month"}, vals[0]) {
+		if !slices.Contains([]string{"day", "week", "month"}, vals[0]) {
 			v.addQuery("literal_error", "grain", "Input should be 'day', 'week' or 'month'", vals[0])
 		} else {
 			grain = vals[0]
 		}
 	}
 	countP := intPtr(v.queryInt(r, "count", i64(1), i64(90)))
-	storeID := intPtr(v.queryInt(r, "store_id", i64(1), nil))
+	storeID := v.queryStoreID(r)
 	v.finish(nil)
 	n := countDefault[grain]
 	if countP != nil && *countP != 0 {
@@ -83,7 +84,7 @@ func (s *server) productsH(w http.ResponseWriter, r *http.Request) {
 	if p := intPtr(v.queryInt(r, "days", i64(7), i64(90))); p != nil {
 		days = *p
 	}
-	storeID := intPtr(v.queryInt(r, "store_id", i64(1), nil))
+	storeID := v.queryStoreID(r)
 	v.finish(nil)
 	out := inTx(func(t *tx) productsOut {
 		sid := analyticsScope(t, staff, storeID)
@@ -101,7 +102,7 @@ func (s *server) hourlyH(w http.ResponseWriter, r *http.Request) {
 	if p := intPtr(v.queryInt(r, "days", i64(7), i64(90))); p != nil {
 		days = *p
 	}
-	storeID := intPtr(v.queryInt(r, "store_id", i64(1), nil))
+	storeID := v.queryStoreID(r)
 	v.finish(nil)
 	out := inTx(func(t *tx) hourlyOut {
 		sid := analyticsScope(t, staff, storeID)
@@ -115,7 +116,7 @@ func (s *server) hourlyH(w http.ResponseWriter, r *http.Request) {
 func (s *server) analyticsStockH(w http.ResponseWriter, r *http.Request) {
 	staff := orderStaff(r)
 	var v validation
-	storeID := intPtr(v.queryInt(r, "store_id", i64(1), nil))
+	storeID := v.queryStoreID(r)
 	v.finish(nil)
 	out := inTx(func(t *tx) analyticsStockOut {
 		sid := analyticsScope(t, staff, storeID)

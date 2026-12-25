@@ -6,6 +6,8 @@ package main
 import (
 	"net/http"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -211,10 +213,30 @@ func resolveStore(staff staffUser, storeID *int, required bool) *int {
 	return storeID
 }
 
-func requireStore(t *tx, storeID int) {
-	if loadStore(t, storeID) == nil {
-		fail(404, "store_not_found")
+// queryStoreID は ?store_id=（1 以上の整数。無ければ nil）。
+func (v *validation) queryStoreID(r *http.Request) *int {
+	return intPtr(v.queryInt(r, "store_id", i64(1), nil))
+}
+
+// statusFilter は ?status=（コンマ区切り）の状態。無い・空なら def。1 つも残らない・allowed に無い状態があるときは 422。
+func statusFilter(raw *string, def, allowed []string) []string {
+	if raw == nil || *raw == "" {
+		return def
 	}
+	var statuses []string
+	for _, p := range strings.Split(*raw, ",") {
+		if p = pyStrip(p); p == "" {
+			continue
+		}
+		if !slices.Contains(allowed, p) {
+			fail(422, "invalid_status")
+		}
+		statuses = append(statuses, p)
+	}
+	if len(statuses) == 0 {
+		fail(422, "invalid_status")
+	}
+	return statuses
 }
 
 func intPtr(p *int64) *int {
@@ -256,25 +278,9 @@ func (s *server) staffOrdersH(w http.ResponseWriter, r *http.Request) {
 	staff := orderStaff(r)
 	var v validation
 	status := v.queryStringMax(r, "status", 200)
-	storeID := intPtr(v.queryInt(r, "store_id", i64(1), nil))
+	storeID := v.queryStoreID(r)
 	v.finish(nil)
-	statuses := defaultStatuses
-	if status != nil && *status != "" {
-		statuses = nil
-		for _, p := range strings.Split(*status, ",") {
-			if p = pyStrip(p); p != "" {
-				statuses = append(statuses, p)
-			}
-		}
-	}
-	if len(statuses) == 0 {
-		fail(422, "invalid_status")
-	}
-	for _, st := range statuses {
-		if !contains(staffVisibleStatuses, st) {
-			fail(422, "invalid_status")
-		}
-	}
+	statuses := statusFilter(status, defaultStatuses, staffVisibleStatuses)
 	writeJSON(w, http.StatusOK, listOrdersForStaff(resolveStore(staff, storeID, false), statuses), nil)
 }
 
@@ -299,7 +305,7 @@ func (s *server) transitionH(w http.ResponseWriter, r *http.Request) {
 func (s *server) stockH(w http.ResponseWriter, r *http.Request) {
 	staff := orderStaff(r)
 	var v validation
-	storeID := intPtr(v.queryInt(r, "store_id", i64(1), nil))
+	storeID := v.queryStoreID(r)
 	v.finish(nil)
 	sid := *resolveStore(staff, storeID, true)
 	expireStale()
@@ -315,7 +321,7 @@ func (s *server) stockChangeH(w http.ResponseWriter, r *http.Request, kind strin
 	staff := orderStaff(r)
 	var v validation
 	itemID, _ := v.pathInt(r, "item_id", 1)
-	storeID := intPtr(v.queryInt(r, "store_id", i64(1), nil))
+	storeID := v.queryStoreID(r)
 	br := v.object(b)
 	var qty, delta int64
 	var reason *string
@@ -350,7 +356,7 @@ func (s *server) stockChangeH(w http.ResponseWriter, r *http.Request, kind strin
 	}
 	sid := *resolveStore(staff, storeID, true)
 	now := utcNow()
-	actor := "staff:" + itoa(staff.id)
+	actor := "staff:" + strconv.Itoa(staff.id)
 	out := inTx(func(t *tx) stockRowOut {
 		requireStore(t, sid)
 		if !stockItemExists(t, int(itemID)) {

@@ -122,8 +122,8 @@ func setCartStore(t *tx, userID int, storeID *int, fulfillment string, now, nowL
 	if fulfillment == "pickup" && hasDeliveryFields {
 		fail(422, "pickup_with_delivery_fields")
 	}
-	if storeID != nil && loadStore(t, *storeID) == nil {
-		fail(404, "store_not_found")
+	if storeID != nil {
+		requireStore(t, *storeID)
 	}
 	if fulfillment == "delivery" && storeID == nil && hasDeliveryFields {
 		fail(422, "store_required")

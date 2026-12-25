@@ -46,7 +46,7 @@ func closedReason(store row, hasClosureToday bool, nowLocal time.Time) *string {
 	if !orderHoursCheck() {
 		return nil
 	}
-	if cw := store.iN("closed_weekday"); cw != nil && *cw == isoWeekday(nowLocal) {
+	if cw := store.iN("closed_weekday"); cw != nil && *cw == dateOf(nowLocal).isoWeekday() {
 		return ptr("closed_today")
 	}
 	now := secondsOfDay(nowLocal)
@@ -58,14 +58,6 @@ func closedReason(store row, hasClosureToday bool, nowLocal time.Time) *string {
 		return ptr("past_last_order")
 	}
 	return nil
-}
-
-func isoWeekday(t time.Time) int {
-	w := int(t.Weekday())
-	if w == 0 {
-		return 7
-	}
-	return w
 }
 
 // inSeason は month_day・from・to が 'MM-DD'。from > to は年またぎ。両端を含む。

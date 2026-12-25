@@ -13,6 +13,7 @@ package main
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -909,7 +910,7 @@ func scriptStatus(rt *scriptRT) string {
 	}
 	target := orders[0]
 	for _, o := range orders {
-		if contains(activeOrderStatuses, asStr(o["status"])) {
+		if slices.Contains(activeOrderStatuses, asStr(o["status"])) {
 			target = o
 			break
 		}

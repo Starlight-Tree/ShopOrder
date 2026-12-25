@@ -13,6 +13,15 @@ func loadStore(t *tx, storeID int) row {
 	return t.one("SELECT "+storeColumns+" FROM stores WHERE id = $1", storeID)
 }
 
+// requireStore は店の行。無い店は 404 で止める。
+func requireStore(t *tx, storeID int) row {
+	store := loadStore(t, storeID)
+	if store == nil {
+		fail(404, "store_not_found")
+	}
+	return store
+}
+
 // closedStoreIDs は今日（ローカルの日付）に臨時休業の店。
 func closedStoreIDs(t *tx, nowLocal time.Time) map[int]bool {
 	out := map[int]bool{}
@@ -52,51 +61,55 @@ func (s *server) listStores(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, emptyIfNil(out), nil)
 }
 
-// menu は有効な品を、並び順に。各変種に「今出せるか」を付ける（store_id があれば、その店の在庫も。無ければ在庫は見ない）。
+// loadMenu は有効な品を、並び順に。各変種に「今出せるか」を付ける（storeID があれば、その店の在庫も。nil なら在庫は見ない）。GET /api/menu とチャットのツールが使う。
+func loadMenu(t *tx, storeID *int, nowLocal time.Time) []menuItemOut {
+	items := t.all(menuItemSQL)
+	variants := t.all(menuVariantSQL)
+	var stock map[int][]stockPair // nil は「在庫を見ない」
+	if storeID != nil {
+		ids := make([]int, len(variants))
+		for i, v := range variants {
+			ids[i] = v.i("id")
+		}
+		stock = variantStock(t, *storeID, ids)
+	}
+	reasons := map[int]*string{}
+	for _, it := range items {
+		reasons[it.i("id")] = itemUnavailableReason(it, nowLocal)
+	}
+	byItem := map[int][]variantOut{}
+	for _, v := range variants {
+		itemID := v.i("item_id")
+		reason := reasons[itemID]
+		if reason == nil && stock != nil && isSoldOut(stock[v.i("id")], 1) {
+			reason = ptr("sold_out")
+		}
+		byItem[itemID] = append(byItem[itemID], variantOut{
+			ID: v.i("id"), Size: v.s("size"), Temperature: v.s("temperature"), PriceLumi: v.i("price_lumi"),
+			Available: reason == nil, UnavailableReason: reason,
+		})
+	}
+	out := make([]menuItemOut, 0, len(items))
+	for _, it := range items {
+		out = append(out, menuItemOut{
+			ID: it.i("id"), Code: it.s("code"), Name: it.s("name"), Category: it.s("category"), Description: it.s("description"),
+			Allergens: emptyIfNil(it.strs("allergens")), SeasonFrom: it.sN("season_from"), SeasonTo: it.sN("season_to"),
+			SoldFrom: hhmmPtr(it.sN("sold_from")), SoldUntil: hhmmPtr(it.sN("sold_until")), Variants: emptyIfNil(byItem[it.i("id")]),
+		})
+	}
+	return out
+}
+
 func (s *server) menu(w http.ResponseWriter, r *http.Request) {
 	var v validation
-	storeID := v.queryInt(r, "store_id", i64(1), nil)
-	if e := v.err(); e != nil {
-		panic(e)
-	}
+	storeID := v.queryStoreID(r)
+	v.finish(nil)
 	nowLocal := localNow()
-	var out []menuItemOut
-	withTx(func(t *tx) {
-		items := t.all(menuItemSQL)
-		variants := t.all(menuVariantSQL)
-		var stock map[int][]stockPair
+	out := inTx(func(t *tx) []menuItemOut {
 		if storeID != nil {
-			if loadStore(t, int(*storeID)) == nil {
-				fail(404, "store_not_found")
-			}
-			ids := make([]int, len(variants))
-			for i, vr := range variants {
-				ids[i] = vr.i("id")
-			}
-			stock = variantStock(t, int(*storeID), ids)
+			requireStore(t, *storeID)
 		}
-		reasons := map[int]*string{}
-		for _, it := range items {
-			reasons[it.i("id")] = itemUnavailableReason(it, nowLocal)
-		}
-		byItem := map[int][]variantOut{}
-		for _, vr := range variants {
-			reason := reasons[vr.i("item_id")]
-			if reason == nil && stock != nil && isSoldOut(stock[vr.i("id")], 1) {
-				reason = ptr("sold_out")
-			}
-			byItem[vr.i("item_id")] = append(byItem[vr.i("item_id")], variantOut{
-				ID: vr.i("id"), Size: vr.s("size"), Temperature: vr.s("temperature"), PriceLumi: vr.i("price_lumi"),
-				Available: reason == nil, UnavailableReason: reason,
-			})
-		}
-		for _, it := range items {
-			out = append(out, menuItemOut{
-				ID: it.i("id"), Code: it.s("code"), Name: it.s("name"), Category: it.s("category"), Description: it.s("description"),
-				Allergens: emptyIfNil(it.strs("allergens")), SeasonFrom: it.sN("season_from"), SeasonTo: it.sN("season_to"),
-				SoldFrom: hhmmPtr(it.sN("sold_from")), SoldUntil: hhmmPtr(it.sN("sold_until")), Variants: emptyIfNil(byItem[it.i("id")]),
-			})
-		}
+		return loadMenu(t, storeID, nowLocal)
 	})
-	writeJSON(w, http.StatusOK, emptyIfNil(out), nil)
+	writeJSON(w, http.StatusOK, out, nil)
 }

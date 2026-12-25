@@ -344,70 +344,24 @@ func parseGetOrderStatusArgs(args any) (any, []string) {
 	return getOrderStatusArgs{id}, a.finish()
 }
 
-// ---- メニューの読み取り（GET /api/menu と同じ規則。rules.go・inventory.go を使う）----
+// ---- メニュー（読み取りは GET /api/menu と同じ loadMenu。stores.go）----
 
-type menuVariant struct {
-	variantID         int
-	size, temperature string
-	priceLumi         int
-	available         bool
-	unavailableReason *string
-}
-
-type menuItem struct {
-	id                                int
-	code, name, category, description string
-	allergens                         []string
-	variants                          []menuVariant
-}
-
-func (v menuVariant) plain() map[string]any {
+// plain はモデルに見せる変種の形。
+func (v variantOut) plain() map[string]any {
 	var reason any
-	if v.unavailableReason != nil {
-		reason = *v.unavailableReason
+	if v.UnavailableReason != nil {
+		reason = *v.UnavailableReason
 	}
-	return map[string]any{"variant_id": v.variantID, "size": v.size, "temperature": v.temperature, "price_lumi": v.priceLumi, "available": v.available, "unavailable_reason": reason}
+	return map[string]any{"variant_id": v.ID, "size": v.Size, "temperature": v.Temperature, "price_lumi": v.PriceLumi, "available": v.Available, "unavailable_reason": reason}
 }
 
 // ordered は画面のカード用（Python の辞書の挿入順）。
-func (v menuVariant) ordered() omap {
+func (v variantOut) ordered() omap {
 	var reason any
-	if v.unavailableReason != nil {
-		reason = *v.unavailableReason
+	if v.UnavailableReason != nil {
+		reason = *v.UnavailableReason
 	}
-	return omap{{"variant_id", v.variantID}, {"size", v.size}, {"temperature", v.temperature}, {"price_lumi", v.priceLumi}, {"available", v.available}, {"unavailable_reason", reason}}
-}
-
-func loadChatMenu(t *tx, storeID int, local time.Time) []menuItem {
-	items := t.all(menuItemSQL)
-	variants := t.all(menuVariantSQL)
-	ids := make([]int, len(variants))
-	for i, v := range variants {
-		ids[i] = v.i("id")
-	}
-	stock := variantStock(t, storeID, ids)
-	reasons := map[int]*string{}
-	for _, it := range items {
-		reasons[it.i("id")] = itemUnavailableReason(it, local)
-	}
-	byItem := map[int][]menuVariant{}
-	for _, v := range variants {
-		reason := reasons[v.i("item_id")]
-		if reason == nil && isSoldOut(stock[v.i("id")], 1) {
-			reason = ptr("sold_out")
-		}
-		byItem[v.i("item_id")] = append(byItem[v.i("item_id")], menuVariant{
-			variantID: v.i("id"), size: v.s("size"), temperature: v.s("temperature"), priceLumi: v.i("price_lumi"), available: reason == nil, unavailableReason: reason,
-		})
-	}
-	out := make([]menuItem, 0, len(items))
-	for _, it := range items {
-		out = append(out, menuItem{
-			id: it.i("id"), code: it.s("code"), name: it.s("name"), category: it.s("category"), description: it.s("description"),
-			allergens: it.strs("allergens"), variants: byItem[it.i("id")],
-		})
-	}
-	return out
+	return omap{{"variant_id", v.ID}, {"size", v.Size}, {"temperature", v.Temperature}, {"price_lumi", v.PriceLumi}, {"available", v.Available}, {"unavailable_reason", reason}}
 }
 
 // matchKey は照合用の正規化: NFKC・小文字・カナをひらがなへ・空白と記号を除く。
@@ -423,13 +377,13 @@ func matchKey(text string) string {
 
 var parenSupplement = regexp.MustCompile(`[（(].*?[）)]`)
 
-func nameKeys(item menuItem) []string {
-	base := parenSupplement.ReplaceAllString(item.name, "")
+func nameKeys(item menuItemOut) []string {
+	base := parenSupplement.ReplaceAllString(item.Name, "")
 	var keys []string
 	if k := matchKey(base); k != "" {
 		keys = append(keys, k)
 	}
-	for _, a := range aliases[item.code] {
+	for _, a := range aliases[item.Code] {
 		if k := matchKey(a); k != "" {
 			keys = append(keys, k)
 		}
@@ -438,7 +392,7 @@ func nameKeys(item menuItem) []string {
 }
 
 type matched struct {
-	item  menuItem
+	item  menuItemOut
 	match string
 }
 
@@ -446,7 +400,7 @@ type matched struct {
 //
 //	① 品名（または別名）が、問い合わせの中に入っている → "name"。別の合う名前の一部でしかないもの（オアシスブレンド ⊂ オアシスブレンドの豆）は外す。
 //	② なければ、問い合わせ（2 文字以上）が品名の中に入っている → "partial"。③ 空の問い合わせは、全部（"all"）。
-func matchItems(items []menuItem, query string) []matched {
+func matchItems(items []menuItemOut, query string) []matched {
 	q := matchKey(query)
 	if q == "" {
 		out := make([]matched, len(items))
@@ -456,7 +410,7 @@ func matchItems(items []menuItem, query string) []matched {
 		return out
 	}
 	type hit struct {
-		item menuItem
+		item menuItemOut
 		key  string
 	}
 	var named []hit
@@ -503,12 +457,12 @@ func matchItems(items []menuItem, query string) []matched {
 }
 
 // itemCard は画面のカードに出す形（サーバーが DB の値から作る）。
-func itemCard(item menuItem) omap {
-	vs := make([]any, len(item.variants))
-	for i, v := range item.variants {
+func itemCard(item menuItemOut) omap {
+	vs := make([]any, len(item.Variants))
+	for i, v := range item.Variants {
 		vs[i] = v.ordered()
 	}
-	return omap{{"item_id", item.id}, {"code", item.code}, {"name", item.name}, {"category", item.category}, {"allergens", stringsToAny(item.allergens)}, {"variants", vs}}
+	return omap{{"item_id", item.ID}, {"code", item.Code}, {"name", item.Name}, {"category", item.Category}, {"allergens", stringsToAny(item.Allergens)}, {"variants", vs}}
 }
 
 func stringsToAny(s []string) []any {
@@ -520,18 +474,18 @@ func stringsToAny(s []string) []any {
 }
 
 // itemPayload はモデルに見せる形。商品名・説明は信頼できないデータなので scrub する。
-func itemPayload(item menuItem, match string) map[string]any {
-	reg := make([]any, len(item.allergens))
-	for i, a := range item.allergens {
+func itemPayload(item menuItemOut, match string) map[string]any {
+	reg := make([]any, len(item.Allergens))
+	for i, a := range item.Allergens {
 		reg[i] = scrubText(a, 20)
 	}
-	vs := make([]any, len(item.variants))
-	for i, v := range item.variants {
+	vs := make([]any, len(item.Variants))
+	for i, v := range item.Variants {
 		vs[i] = v.plain()
 	}
 	p := map[string]any{
-		"item_id": item.id, "name": scrubText(item.name, 0), "category": item.category,
-		"description": scrubText(item.description, 0), "allergens_registered": reg, "variants": vs,
+		"item_id": item.ID, "name": scrubText(item.Name, 0), "category": item.Category,
+		"description": scrubText(item.Description, 0), "allergens_registered": reg, "variants": vs,
 	}
 	if match != "" {
 		p["match"] = match
@@ -541,11 +495,11 @@ func itemPayload(item menuItem, match string) map[string]any {
 
 func searchMenuTool(t *tx, ctx *turnContext, args any, now, local time.Time) toolResult {
 	a := args.(searchMenuArgs)
-	m := matchItems(loadChatMenu(t, ctx.storeID, local), a.query)
+	m := matchItems(loadMenu(t, &ctx.storeID, local), a.query)
 	if a.category != nil {
 		var f []matched
 		for _, x := range m {
-			if x.item.category == *a.category {
+			if x.item.Category == *a.category {
 				f = append(f, x)
 			}
 		}
@@ -554,8 +508,8 @@ func searchMenuTool(t *tx, ctx *turnContext, args any, now, local time.Time) too
 	if a.availableOnly {
 		var f []matched
 		for _, x := range m {
-			for _, v := range x.item.variants {
-				if v.available {
+			for _, v := range x.item.Variants {
+				if v.Available {
 					f = append(f, x)
 					break
 				}
@@ -582,8 +536,8 @@ func searchMenuTool(t *tx, ctx *turnContext, args any, now, local time.Time) too
 
 func getItemTool(t *tx, ctx *turnContext, args any, now, local time.Time) toolResult {
 	a := args.(getItemArgs)
-	for _, item := range loadChatMenu(t, ctx.storeID, local) {
-		if item.id == a.itemID {
+	for _, item := range loadMenu(t, &ctx.storeID, local) {
+		if item.ID == a.itemID {
 			return okResult("item=1", map[string]any{"item": itemPayload(item, "")}, []any{omap{{"kind", "products"}, {"items", []any{itemCard(item)}}}})
 		}
 	}
@@ -723,14 +677,7 @@ func orderCardOf(o orderOut) omap {
 
 func listMyOrdersTool(t *tx, ctx *turnContext, args any, now, local time.Time) toolResult {
 	a := args.(listMyOrdersArgs)
-	summaries := listOrdersForCustomer(ctx.userID) // 自分の注文だけ（利用者はスレッドから決める）
-	if len(summaries) > a.limit {
-		summaries = summaries[:a.limit]
-	}
-	var details []orderOut
-	for _, s := range summaries {
-		details = append(details, getOrderForCustomer(ctx.userID, s.PublicID))
-	}
+	details := recentOrdersForCustomer(ctx.userID, a.limit) // 自分の注文だけ（利用者はスレッドから決める）
 	var cards []any
 	orders := []any{}
 	cardOrders := []any{}

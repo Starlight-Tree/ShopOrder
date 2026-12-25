@@ -10,6 +10,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 	"time"
@@ -57,7 +58,7 @@ func e2eServerMain() int {
 	} {
 		os.Setenv(k, v)
 	}
-	if code, err := applyMigrations(ctx, url, false, devNull{}); err != nil || code != 0 {
+	if code, err := applyMigrations(ctx, url, false, io.Discard); err != nil || code != 0 {
 		fmt.Fprintln(os.Stderr, "マイグレーションに失敗しました")
 		return 1
 	}
@@ -75,7 +76,3 @@ func e2eServerMain() int {
 	port := strings.TrimSpace(envGet("E2E_API_PORT", "8401"))
 	return serveAt("127.0.0.1:" + port)
 }
-
-type devNull struct{}
-
-func (devNull) Write(p []byte) (int, error) { return len(p), nil }
