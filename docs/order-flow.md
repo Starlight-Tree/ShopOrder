@@ -61,7 +61,7 @@ cart(下書き) ─確定ボタン→ placed ─支払い→ paid ─店が受�
 - **配達員:** 浮上スクーター（新設）。割り当ては、最初は店が画面で選ぶ + 区画間の所要時間による最寄りの提案。割り当ての方針は差し替え可能な関数にしておく（巡回の最適化は後）。
 - **受け渡し:** 暗証コード（4 桁・ハッシュ・5 回で凍結・完了か 24 時間で失効）。写真は任意で、保持は短く（既定 30 日）、見られるのは店長と当該注文の関係者だけ。
 - **配達の所要時間** は `order_events` の時刻から計算する（p50・p90）。
-- **模擬の配達:** 開発の既定は `DeliveryProvider=mock`（環境変数は `DELIVERY_PROVIDER`）。既定では、時間がたっても進まない。`mock-advance`（[api.md](api.md)「スタッフ・店長: 配車」）で 1 つずつ進める。`DELIVERY_MOCK_AUTOPILOT=on`（既定は `off`。Compose は渡していない）のときだけ、worker が、割り当てた配達を、前の変化から `DELIVERY_MOCK_STEP_SECONDS`（既定 30 秒）たつごとに 1 つ、`delivering → delivered` まで進める。実在の事業者への差し替え口は残す。
+- **模擬の配達:** 開発の既定は `DeliveryProvider=mock`（環境変数は `DELIVERY_PROVIDER`）。既定では、時間がたっても進まない。`mock-advance`（[api.md](api.md)「スタッフ・店長: 配車」）で 1 つずつ進める。`DELIVERY_MOCK_AUTOPILOT=on`（既定は `off`。`.env` に書けば、Compose が api と worker に渡す）のときだけ、worker が、割り当てた配達を、前の変化から `DELIVERY_MOCK_STEP_SECONDS`（既定 30 秒）たつごとに 1 つ、`delivering → delivered` まで進める。実在の事業者への差し替え口は残す。
 
 ## 世界観との接点（新設。確定した設定ではない）
 

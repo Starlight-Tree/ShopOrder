@@ -83,6 +83,9 @@ services:
       # 差し替え口。既定はすべて模擬（docs/decisions/0005）。本物への切り替えは、承認を得てから .env（Git 管理外）に書く
       PAYMENT_PROVIDER: "${PAYMENT_PROVIDER:-mock}"
       DELIVERY_PROVIDER: "${DELIVERY_PROVIDER:-mock}"
+      # 模擬の配達を、worker が時間で進めるか（on / off）と、1 つ進むまでの秒数（docs/order-flow.md「宅配」）。api は起動時に値を検査するだけ
+      DELIVERY_MOCK_AUTOPILOT: "${DELIVERY_MOCK_AUTOPILOT:-off}"
+      DELIVERY_MOCK_STEP_SECONDS: "${DELIVERY_MOCK_STEP_SECONDS:-30}"
       NOTIFIER: "${NOTIFIER:-inapp}"
       CHAT_MODEL: "${CHAT_MODEL:-mock}"
       # 開発の便宜（本番では使わない。APP_ENV が development / test 以外のときは、AUTH_MODE=dev も ORDER_HOURS_CHECK=off も、それぞれ起動を拒否する）:
@@ -124,6 +127,10 @@ services:
       DATABASE_URL: *database_url
       DB_ROLE: *app_role
       PAYMENT_PROVIDER: "${PAYMENT_PROVIDER:-mock}"
+      # 模擬の配達の自動の進行（api と同じ値。DELIVERY_PROVIDER=mock かつ DELIVERY_MOCK_AUTOPILOT=on のときだけ進める）
+      DELIVERY_PROVIDER: "${DELIVERY_PROVIDER:-mock}"
+      DELIVERY_MOCK_AUTOPILOT: "${DELIVERY_MOCK_AUTOPILOT:-off}"
+      DELIVERY_MOCK_STEP_SECONDS: "${DELIVERY_MOCK_STEP_SECONDS:-30}"
       LOCAL_UTC_OFFSET_HOURS: "${LOCAL_UTC_OFFSET_HOURS:-9}"
       # 在庫の台帳と残高を、1 日 1 回照合する時（店のローカル時刻の 0〜23。off で流さない）。食い違いは、直さずにログへ出す
       RECONCILE_HOUR: "${RECONCILE_HOUR:-3}"
