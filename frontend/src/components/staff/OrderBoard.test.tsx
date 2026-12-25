@@ -206,9 +206,6 @@ describe('取消しの案内（在庫が戻るかどうか）', () => {
     const hint = hintOf(order({ status, allowed_actions: ['cancel'] }));
     expect(hint).toBe('取り消すと、返金が行われます。準備のために使った在庫は戻りません。');
   });
-  it('宅配は、配車ボードと同じ文', () => {
-    expect(hintOf(dispatchOrder({ status: 'ready', allowed_actions: ['cancel'] }))).toBe(DISPATCH_MSG.cancelHint);
-  });
 });
 
 describe('409（他の人が先に操作した）', () => {
@@ -354,6 +351,12 @@ describe('宅配の注文（調理ボードに出る分）', () => {
     fireEvent.change(screen.getByLabelText('取消しの理由（必須）'), { target: { value: '住所が届けられない' } });
     fireEvent.click(screen.getByRole('button', { name: '取消しを確定する' }));
     await waitFor(() => expect(onTransition).toHaveBeenCalledWith({ publicId: 'K7M2Q9XD', action: 'cancel', reason: '住所が届けられない' }));
+  });
+
+  it('調理を始めたあとの宅配の取消しは、配車ボードと同じ案内を出す', () => {
+    renderBoard({ orders: [deliveryOrder({ status: 'ready', allowed_actions: ['cancel'] })] });
+    fireEvent.click(screen.getByRole('button', { name: '取消し' }));
+    expect(screen.getByText(DISPATCH_MSG.cancelHint)).toBeInTheDocument();
   });
 
   it('delivery の形が違う注文は、印を出さず、店頭の注文として描く（落とさない）', () => {
