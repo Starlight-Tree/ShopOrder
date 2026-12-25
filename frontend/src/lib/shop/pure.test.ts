@@ -49,6 +49,8 @@ describe('エラーの code → 固定の日本語（直し方つき）', () => 
     ['idempotency_conflict', '別の内容で使われています', '/checkout'],
     ['reservation_expired', '期限が切れた', '/'],
     ['payment_declined', 'お支払いに失敗しました（模擬）', '/'],
+    ['too_many_unpaid_orders', 'お支払い待ちの注文が残っています', '/orders'],
+    ['too_many_lines', '30 種類まで', '/cart'],
   ])('%s', (code, fragment, href) => {
     const info = describeError({ code });
     expect(info.text).toContain(fragment);

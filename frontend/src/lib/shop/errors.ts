@@ -1,6 +1,6 @@
 // API のエラー（code）から、画面に出す固定の日本語の文と、直し方の行き先を選ぶ。
 // API の message や例外の文字列は画面に出さない（未知の code は、汎用の固定文）。
-import { MAX_ADDRESSES, MAX_ORDER_TOTAL_LUMI } from './constants';
+import { MAX_ADDRESSES, MAX_CART_LINES, MAX_ORDER_TOTAL_LUMI } from './constants';
 import { formatLumi } from '../format';
 import { closedReasonText } from './labels';
 import type { NextLink } from './types';
@@ -12,6 +12,7 @@ type ErrorLike = { code: string; [extra: string]: unknown };
 const TO_MENU: NextLink = { label: 'メニューへ', href: '/' };
 const TO_CART: NextLink = { label: 'カートを見る', href: '/cart' };
 const TO_CHECKOUT: NextLink = { label: '注文内容を確認しなおす', href: '/checkout' };
+const TO_ORDERS: NextLink = { label: '注文履歴を見る', href: '/orders' };
 const TO_STORES: NextLink = { label: '店を選びなおす', href: '/' };
 
 const GENERIC = 'うまくいきませんでした。しばらくしてから、もう一度お試しください。';
@@ -35,6 +36,10 @@ export function describeError(err: ErrorLike, status?: number): ErrorInfo {
     }
     case 'over_limit':
       return { text: `1 回のご注文は、合計 ${formatLumi(MAX_ORDER_TOTAL_LUMI)}以内です。カートで数量を減らしてください。`, next: TO_CART };
+    case 'too_many_unpaid_orders':
+      return { text: 'お支払い待ちの注文が残っています。支払うか取消してから、もう一度確定してください。', next: TO_ORDERS };
+    case 'too_many_lines':
+      return { text: `カートに入れられる品は ${MAX_CART_LINES} 種類までです。ほかの品を削除してから、入れてください。`, next: TO_CART };
     case 'proposal_expired':
       return { text: '注文内容の確認の有効期限が切れました。もう一度、注文内容を確認してください。', next: TO_CHECKOUT };
     case 'proposal_stale':

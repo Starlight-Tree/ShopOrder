@@ -3,6 +3,9 @@
 /** 1 つの変種の数量の上限（PUT /api/cart/items/{variant_id} は 0..20） */
 export const MAX_LINE_QTY = 20;
 
+/** カートに入れられる品（変種）の数の上限（too_many_lines） */
+export const MAX_CART_LINES = 30;
+
 /** 1 回の注文の合計の上限（ルミ。over_limit） */
 export const MAX_ORDER_TOTAL_LUMI = 30_000;
 
