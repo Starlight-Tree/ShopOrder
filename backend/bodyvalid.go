@@ -379,7 +379,7 @@ func (v *validation) pathInt(r *http.Request, name string, ge int64) (int64, boo
 	return n.Int64(), true
 }
 
-// pathString は {name} を文字列（長さ 1〜max）として読む。
+// pathString は {name} を文字列（長さ 1〜max。制御文字・UTF-8 でないバイトは不可）として読む。
 func (v *validation) pathString(r *http.Request, name string, max int) (string, bool) {
 	s := r.PathValue(name)
 	n := utf8.RuneCountInString(s)
@@ -390,6 +390,10 @@ func (v *validation) pathString(r *http.Request, name string, max int) (string, 
 	}
 	if n > max {
 		v.issues = append(v.issues, issue{Type: "string_too_long", Loc: loc, Msg: fmt.Sprintf("String should have at most %d %s", max, plural(max)), Input: s})
+		return "", false
+	}
+	if !utf8.ValidString(s) || !noControlChars(s, false) {
+		v.issues = append(v.issues, issue{Type: "value_error", Loc: loc, Msg: "Value error, 使えない文字が含まれています", Input: s})
 		return "", false
 	}
 	return s, true

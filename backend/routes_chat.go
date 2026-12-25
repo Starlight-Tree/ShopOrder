@@ -54,7 +54,7 @@ func (s *server) postMessageH(w http.ResponseWriter, r *http.Request) {
 	br := v.object(b)
 	content := ""
 	if br != nil {
-		content, _ = br.strField("content", strOpts{required: true, min: 1, max: messageMaxChars})
+		content, _ = br.strField("content", strOpts{required: true, min: 1, max: messageMaxChars, safe: true})
 		if content != "" && pyStrip(content) == "" {
 			br.add("value_error", "content", "Value error, blank", content)
 		}

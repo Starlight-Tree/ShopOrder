@@ -191,6 +191,29 @@ func TestIDsBeyond64BitsAreRejected(t *testing.T) {
 	}
 }
 
+// NUL・制御文字を含む文字列は、本文でもパスでも 422（docs/api.md）。Postgres の text に入らないので、通すと 500 になる。
+func TestControlCharactersAreRejectedInChatAndPaths(t *testing.T) {
+	s := newShop(t)
+	h := s.user()
+	thread := s.must("POST", "/api/chat/threads", h, map[string]any{"store_id": s.storeID("residential-main")}, 201)
+	path := "/api/chat/threads/" + thread["id"].(string) + "/messages"
+	const msg = `"msg":"Value error, 使えない文字が含まれています","type":"value_error"}]}`
+	if code, b, _ := s.do("POST", path, h, map[string]any{"content": "\x00a"}); code != 422 || string(b) != `{"detail":[{"loc":["body","content"],`+msg {
+		t.Errorf("content の NUL: %d %.200s", code, b)
+	}
+	if code, b, _ := s.do("POST", path, h, map[string]any{"content": "メニューを\n教えて"}); code != 200 {
+		t.Errorf("改行は通る: %d %.200s", code, b)
+	}
+	for _, id := range []string{"%00", "%FF"} { // NUL と、UTF-8 でないバイト
+		if code, b, _ := s.do("GET", "/api/orders/"+id, h, nil); code != 422 || string(b) != `{"detail":[{"loc":["path","public_id"],`+msg {
+			t.Errorf("GET /api/orders/%s: %d %.200s", id, code, b)
+		}
+	}
+	if code, b, _ := s.do("GET", "/api/orders/NOSUCHID", h, nil); code != 404 {
+		t.Errorf("無い注文は 404: %d %.200s", code, b)
+	}
+}
+
 // ---- マイグレーション実行器 ----
 
 func migrateTestDB(t *testing.T, suffix string) (string, func()) {
