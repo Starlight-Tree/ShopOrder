@@ -4,10 +4,7 @@ package main
 // 当日だけ、元データ（analytics のビュー）から都度。指標の定義は docs/metrics.md。店の範囲（store_id）の権限の確認は、呼ぶ側（routes_analytics.go）。
 // 顧客の人数のセルは、5 人未満を出さない（suppressCells）。顧客は仮名 ID だけを読む（仮名 ID と users の対応の表は読まない）。
 
-import (
-	"sort"
-	"strconv"
-)
+import "sort"
 
 var inProgressStatuses = []string{"paid", "accepted", "preparing", "ready", "assigned", "picked_up", "delivering"}
 
@@ -529,29 +526,13 @@ type customersOut struct {
 }
 
 func analyticsCustomers(t *tx, today dateOnly) customersOut {
-	segCounts := map[string]int{}
-	for _, r := range t.all("SELECT segment, count(*)::int AS n FROM analytics.customer_rfm GROUP BY segment") {
-		segCounts[r.s("segment")] = r.i("n")
-	}
-	var counts []cellKV
-	total := 0
-	for _, s := range segments {
-		counts = append(counts, cellKV{s, segCounts[s]})
-		total += segCounts[s]
-	}
-	shown := suppressCells(counts, minCell)
 	gridCounts := map[[2]int]int{}
+	total := 0
 	for _, r := range t.all("SELECT r_score, f_score, count(*)::int AS n FROM analytics.customer_rfm GROUP BY r_score, f_score") {
 		gridCounts[[2]int{r.i("r_score"), r.i("f_score")}] = r.i("n")
+		total += r.i("n")
 	}
-	var gridCells []cellKV
-	gridKey := func(r, f int) string { return "(" + strconv.Itoa(r) + ", " + strconv.Itoa(f) + ")" }
-	for _, r := range []int{3, 2, 1} {
-		for _, f := range []int{1, 2, 3} {
-			gridCells = append(gridCells, cellKV{gridKey(r, f), gridCounts[[2]int{r, f}]})
-		}
-	}
-	gridShown := suppressCells(gridCells, minCell)
+	shown, gridShown := suppressCustomers(gridCounts, minCell)
 	stats := t.one("SELECT count(*)::int AS n, count(*) FILTER (WHERE orders >= 2)::int AS repeat, COALESCE(sum(spend_lumi), 0)::bigint AS spend, " +
 		"COALESCE(sum(orders), 0)::bigint AS orders, max(as_of) AS as_of FROM analytics.customer_rfm")
 	var shownTotal *int
@@ -580,7 +561,7 @@ func analyticsCustomers(t *tx, today dateOnly) customersOut {
 	}
 	for _, r := range []int{3, 2, 1} {
 		for _, f := range []int{1, 2, 3} {
-			v := gridShown[gridKey(r, f)]
+			v := gridShown[[2]int{r, f}]
 			out.Grid = append(out.Grid, gridCellOut{R: r, F: f, Customers: v, Suppressed: v == nil})
 		}
 	}
@@ -598,7 +579,7 @@ func analyticsCustomers(t *tx, today dateOnly) customersOut {
 	return out
 }
 
-// analyticsCohorts は初回月（顧客ごとの最初の注文の月）× 経過月。active = その月に注文した人。5 人未満のセルと、5 人未満のコホートは出さない。
+// analyticsCohorts は初回月（顧客ごとの最初の注文の月）× 経過月。active = その月に注文した人。5 人未満のセルと、5 人未満のコホート（と、引き算で戻せないように、もう 1 つのコホート）は出さない。
 func analyticsCohorts(t *tx, today dateOnly) cohortsOut {
 	currentMonth := dateOnly{today.y, today.m, 1}
 	var dataStart *dateOnly
@@ -622,19 +603,21 @@ func analyticsCohorts(t *tx, today dateOnly) cohortsOut {
 	}
 	sort.Slice(cohorts, func(i, j int) bool { return cohorts[i].before(cohorts[j]) })
 	out := cohortsOut{Rows: []cohortRowOut{}}
+	sizes := make([]cellKV, 0, len(cohorts))
+	for _, cohort := range cohorts {
+		sizes = append(sizes, cellKV{cohort.String(), byCohort[cohort][0], 1})
+	}
+	shownSizes := suppressCells(sizes, minCell) // 初回月の人数の合計は、顧客の数と同じになりうる（履歴が 90 日以内のとき）
 	for _, cohort := range cohorts {
 		cells := byCohort[cohort]
 		size := cells[0]
+		rowHidden := shownSizes[cohort.String()] == nil
 		lastOffset := (currentMonth.y-cohort.y)*12 + currentMonth.m - cohort.m
-		row := cohortRowOut{Cohort: cohort.String(), Suppressed: size < minCell, Cells: []cohortCellOut{}}
-		if size >= minCell {
-			s := size
-			row.Size = &s
-		}
+		row := cohortRowOut{Cohort: cohort.String(), Size: shownSizes[cohort.String()], Suppressed: rowHidden, Cells: []cohortCellOut{}}
 		row.IncludesExisting = dataStart != nil && cohort == (dateOnly{dataStart.y, dataStart.m, 1})
 		for off := 0; off <= lastOffset; off++ {
 			active := cells[off]
-			hidden := size < minCell || (0 < active && active < minCell)
+			hidden := rowHidden || (0 < active && active < minCell)
 			cell := cohortCellOut{Offset: off, Suppressed: hidden, InProgress: off == lastOffset}
 			if !hidden {
 				a := active

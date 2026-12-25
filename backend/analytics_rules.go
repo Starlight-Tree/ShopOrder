@@ -5,6 +5,7 @@ package main
 import (
 	"regexp"
 	"sort"
+	"strconv"
 )
 
 const (
@@ -141,45 +142,87 @@ func segmentOf(r, f int) string {
 	return "dormant"
 }
 
-// cellKV は人数のセル（キーは、並べ替えの同点の決め手になる文字列）。
+// cellKV は人数のセル（キーは、並べ替えの同点の決め手になる文字列）。least は、隠しても外から分かる下限の人数（ふつうは 1。0 人は 0 と出すので、隠したセルは 1 人以上）。
 type cellKV struct {
-	key string
-	n   int
+	key   string
+	n     int
+	least int
 }
 
-// suppressCells は人数のセルのうち k 未満のものを隠す（nil にする）。0 のセルは、人がいないので、そのまま 0。
-// k 未満のセルが 1 つだけ隠れると、合計から引き算で戻せてしまうので、残りで最小のセルも隠す（補完の秘匿）。
+// suppressCells は、合計が出る人数のセルのうち k 未満のものを隠す（nil にする）。0 のセルは、人がいないので、そのまま 0。
+// 隠したセルが 1 つだけのとき・どれも下限の人数のときは、合計から引き算で戻せてしまうので、残りで最小のセルも隠す（補完の秘匿）。
 func suppressCells(counts []cellKV, k int) map[string]*int {
 	result := map[string]*int{}
-	hidden := map[string]bool{}
+	hidden, sum, least := 0, 0, 0
 	for _, c := range counts {
 		n := c.n
 		result[c.key] = &n
 		if 0 < n && n < k {
-			hidden[c.key] = true
+			result[c.key] = nil
+			hidden, sum, least = hidden+1, sum+n, least+c.least
 		}
 	}
-	for key := range hidden {
-		result[key] = nil
-	}
-	if len(hidden) == 1 {
-		var rest []cellKV
-		for _, c := range counts {
-			if !hidden[c.key] && c.n >= k {
-				rest = append(rest, c)
-			}
-		}
-		if len(rest) > 0 {
-			sort.SliceStable(rest, func(i, j int) bool {
-				if rest[i].n != rest[j].n {
-					return rest[i].n < rest[j].n
-				}
-				return rest[i].key < rest[j].key
-			})
-			result[rest[0].key] = nil
-		}
+	if hidden == 1 || (hidden > 0 && sum == least) {
+		hideSmallest(counts, result)
 	}
 	return result
+}
+
+// hideSmallest は、出しているセル（0 を除く）のうち、最小の 1 つを隠す。
+func hideSmallest(counts []cellKV, result map[string]*int) {
+	var rest []cellKV
+	for _, c := range counts {
+		if c.n > 0 && result[c.key] != nil {
+			rest = append(rest, c)
+		}
+	}
+	if len(rest) == 0 {
+		return
+	}
+	sort.SliceStable(rest, func(i, j int) bool {
+		if rest[i].n != rest[j].n {
+			return rest[i].n < rest[j].n
+		}
+		return rest[i].key < rest[j].key
+	})
+	result[rest[0].key] = nil
+}
+
+// suppressCustomers は、R×F の人数（キーは {R, F}）から、区分と R×F の表に出す人数を決める（隠すセルは nil）。
+// 区分は R×F の行の合計（R=3 は、セルそのもの）なので、別々に隠すと、見比べて戻せる。区分を先に決めて、R×F を行ごとに合わせる。
+func suppressCustomers(grid map[[2]int]int, k int) (segs map[string]*int, cells map[[2]int]*int) {
+	sums, filled := map[string]int{}, map[string]int{}
+	for rf, n := range grid {
+		s := segmentOf(rf[0], rf[1])
+		sums[s] += n
+		if n > 0 {
+			filled[s]++ // 区分の下限は、人がいるセルの数
+		}
+	}
+	segKV := make([]cellKV, 0, len(segments))
+	for _, s := range segments {
+		segKV = append(segKV, cellKV{s, sums[s], filled[s]})
+	}
+	segs = suppressCells(segKV, k)
+	cells = map[[2]int]*int{}
+	for f := 1; f <= 3; f++ {
+		cells[[2]int{3, f}] = segs[segmentOf(3, f)]
+	}
+	for _, r := range []int{2, 1} {
+		var line []cellKV
+		for f := 1; f <= 3; f++ {
+			line = append(line, cellKV{strconv.Itoa(f), grid[[2]int{r, f}], 1})
+		}
+		shown := suppressCells(line, k)
+		allShown := shown["1"] != nil && shown["2"] != nil && shown["3"] != nil
+		if segs[segmentOf(r, 1)] == nil && allShown { // 区分を隠したのに行を全部出すと、足して戻せる
+			hideSmallest(line, shown)
+		}
+		for f := 1; f <= 3; f++ {
+			cells[[2]int{r, f}] = shown[strconv.Itoa(f)]
+		}
+	}
+	return segs, cells
 }
 
 // ---- 期間 ----

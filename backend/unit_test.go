@@ -207,7 +207,7 @@ func TestAnalyticsRulesMatchPython(t *testing.T) {
 		json.Unmarshal(c[1], &want)
 		var cells []cellKV
 		for _, k := range sortedMapKeys(in) {
-			cells = append(cells, cellKV{k, in[k]})
+			cells = append(cells, cellKV{k, in[k], 1})
 		}
 		got := suppressCells(cells, minCell)
 		gm := map[string]any{}
