@@ -32,12 +32,19 @@ services:
       - ./.git/config:/workspaces/ShopOrder/.git/config:ro
       - ./.claude:/workspaces/ShopOrder/.claude:ro
       - ./.claude/handoff:/workspaces/ShopOrder/.claude/handoff
+      # 秘密（.env）は、空のファイルを上に重ねて、dev から見えなくする（個人情報を含みうる backups/ は、下の tmpfs で同じようにする）。
+      # ホストに .env が無いと、重ねる場所として、空の .env がホストに作られる（Git の管理外。Compose の動きは変わらない）。
+      # ホストで .env を作り直したら、dev を再起動する（重ねたものが外れることがある）。どちらも、試して確かめてはいない（重ねが付くことは、2026-12-25 に確かめた）。
+      - /dev/null:/workspaces/ShopOrder/.env:ro
       # このプロジェクト専用のボリューム。Claude Code の認証情報・履歴が、他のプロジェクトと混ざらない。
       - claude-config:/home/vscode/.claude
       # 依存は、ホスト（macOS）のものと分ける。Linux 用のネイティブの依存をホストの作業ツリーに書かないため（Go のモジュールは、コンテナの中の GOPATH に入る）。
       # Compose の frontend サービス（/app/node_modules・/app/.next）とも別のボリューム。
       - dev-node-modules:/workspaces/ShopOrder/frontend/node_modules
       - dev-next:/workspaces/ShopOrder/frontend/.next
+    tmpfs:
+      # DB のバックアップの代わりに、空のフォルダーを見せる（書き込めない。バックアップと復元はホストで行う）
+      - /workspaces/ShopOrder/backups:size=1m,mode=0555
     environment:
       TZ: Asia/Tokyo
       CLAUDE_CONFIG_DIR: /home/vscode/.claude

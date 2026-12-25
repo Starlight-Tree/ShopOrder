@@ -30,7 +30,7 @@
 
 **読み取り専用で重ねたもの**（コンテナの再作成のあとに効く）
 
-dev はワークスペース全体を書き込み可で持つが、`.devcontainer/`・`.git/hooks/`・`.git/config`・`.claude/`（`handoff/` を除く）は `:ro` で重ねてある。dev の中のコードが、ホストで承認なしに動くファイル（`initializeCommand`、プロキシの許可リスト、git のフックと設定、Claude Code のフックと許可）を書き換えられないようにするため。これらの変更はホストで行う（コンテナの中では、`git config`・`git push -u`・Claude Code の「常に許可」の保存も失敗する）。**残る経路:** `scripts/`（`.claude/settings.json` が `scripts/verify.sh` を承認なしで許可している）と `.vscode/` は書き込める。コンテナの中で触れた範囲は、コミットの前に差分で確かめる。`.env`・`backups/`・`.git/sensitive-terms` も、コンテナから見える。
+dev はワークスペース全体を書き込み可で持つが、`.devcontainer/`・`.git/hooks/`・`.git/config`・`.claude/`（`handoff/` を除く）は `:ro` で重ねてある。dev の中のコードが、ホストで承認なしに動くファイル（`initializeCommand`、プロキシの許可リスト、git のフックと設定、Claude Code のフックと許可）を書き換えられないようにするため。これらの変更はホストで行う（コンテナの中では、`git config`・`git push -u`・Claude Code の「常に許可」の保存も失敗する）。**残る経路:** `scripts/`（`.claude/settings.json` が `scripts/verify.sh` を承認なしで許可している）と `.vscode/` は書き込める。コンテナの中で触れた範囲は、コミットの前に差分で確かめる。`.git/sensitive-terms` も、コンテナから見える。ルートの `.env` と `backups/` は、空のファイルと空のフォルダーを重ねて、中から見えなくしてある（2026-12-25 に、重ねが付くことをコンテナで確かめた）。
 
 ## イメージの版
 
