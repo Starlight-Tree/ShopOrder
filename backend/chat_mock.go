@@ -887,7 +887,8 @@ func scriptConfirm(rt *scriptRT) string {
 	return fmt.Sprintf("確認カードを作れませんでした（%s）", msg)
 }
 
-var activeOrderStatuses = []string{"placed", "paid", "accepted", "preparing", "ready"}
+// activeOrderStatuses は、まだ終わっていない注文の状態（宅配を含む。delivery_failed は、再配達か取消しがある）。
+var activeOrderStatuses = []string{"placed", "paid", "accepted", "preparing", "ready", "assigned", "picked_up", "delivering", "delivery_failed"}
 
 func scriptStatus(rt *scriptRT) string {
 	if id, ok := findOrderID(strings.ToUpper(rt.view.text)); ok {

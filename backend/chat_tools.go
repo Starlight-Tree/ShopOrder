@@ -44,6 +44,18 @@ var statusLabels = map[string]string{
 	"ready":     "お渡しの準備ができています",
 	"completed": "お渡し済み",
 	"cancelled": "取り消されています",
+	// 宅配だけの状態（言い方は、顧客の注文の画面と同じ）
+	"assigned":        "配達員が決定",
+	"picked_up":       "集荷済み",
+	"delivering":      "配達中",
+	"delivered":       "お届け済み",
+	"delivery_failed": "お届けできませんでした",
+}
+
+// deliveryStatusLabels は、宅配で店頭と言い方が違う状態。
+var deliveryStatusLabels = map[string]string{
+	"ready":     "準備完了（配達員の手配中）",
+	"completed": "お届け済み",
 }
 
 // aliases は検索の別名（名前の一部として含まれない呼び方だけ。世界観の資料にある略称。docs/world.md）。
@@ -649,6 +661,18 @@ func proposalCardOf(p proposalOut) omap {
 
 // ---- 注文（自分の分だけ）----
 
+func orderStatusLabel(o orderOut) string {
+	if o.Fulfillment == "delivery" {
+		if label, ok := deliveryStatusLabels[o.Status]; ok {
+			return label
+		}
+	}
+	if label, ok := statusLabels[o.Status]; ok {
+		return label
+	}
+	return o.Status
+}
+
 func orderPayloadOf(o orderOut) map[string]any {
 	items := make([]any, len(o.Items))
 	for i, it := range o.Items {
@@ -656,22 +680,14 @@ func orderPayloadOf(o orderOut) map[string]any {
 		m["name"] = scrubText(it.Name, 0)
 		items[i] = m
 	}
-	label, ok := statusLabels[o.Status]
-	if !ok {
-		label = o.Status
-	}
 	return map[string]any{
-		"public_id": o.PublicID, "pickup_no": o.PickupNo, "status": o.Status, "status_label": label,
+		"public_id": o.PublicID, "pickup_no": o.PickupNo, "status": o.Status, "status_label": orderStatusLabel(o),
 		"store": map[string]any{"name": scrubText(o.Store.Name, 0)}, "total_lumi": o.TotalLumi, "placed_at": o.PlacedAt, "items": items,
 	}
 }
 
 func orderCardOf(o orderOut) omap {
-	label, ok := statusLabels[o.Status]
-	if !ok {
-		label = o.Status
-	}
-	return omap{{"public_id", o.PublicID}, {"pickup_no", o.PickupNo}, {"status", o.Status}, {"store", o.Store}, {"total_lumi", o.TotalLumi}, {"placed_at", o.PlacedAt}, {"items", o.Items}, {"status_label", label}}
+	return omap{{"public_id", o.PublicID}, {"pickup_no", o.PickupNo}, {"status", o.Status}, {"store", o.Store}, {"total_lumi", o.TotalLumi}, {"placed_at", o.PlacedAt}, {"items", o.Items}, {"status_label", orderStatusLabel(o)}}
 }
 
 func listMyOrdersTool(t *tx, ctx *turnContext, args any, now, local time.Time) toolResult {
