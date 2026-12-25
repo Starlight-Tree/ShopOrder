@@ -86,6 +86,7 @@ docker compose run --rm --build migrate     # --build: マイグレーション�
 
 - 支払い期限（在庫の確保の期間）は 15 分で、`backend/limits.go` の `reservationTTL`。設定（環境変数）にはなっていない。
 - worker は、既定で 30 秒ごとに、期限を過ぎた注文を取り消して確保を戻す（`WORKER_INTERVAL_SECONDS`）。API も、読み取りと確定の前に同じ処理を呼ぶ。
+- worker は、1 日 1 回、在庫の台帳と残高を照合する（`RECONCILE_HOUR`。店のローカル時刻の 0〜23。既定 3。`off` で流さない）。すぐ確かめるときは `docker compose run --rm worker reconcile`（読むだけ。[order-flow.md](order-flow.md)「夜間の照合」）。
 - 開発の Compose は `ORDER_HOURS_CHECK=off`（営業時間・定休日・ラストオーダー・販売時間帯を見ない。季節の期間と臨時休業は見る）と `AUTH_MODE=dev`（顧客は `X-Dev-User` ヘッダーの名前、無ければ `demo-customer`）。`APP_ENV` が `development` か `test` 以外（未設定を含む）のときは、`AUTH_MODE=dev`・`ORDER_HOURS_CHECK=off`・模擬決済のどれも、単独で起動を拒否する（`backend/auth.go`）。今は本物のログインが無い（P6）ので、`development` か `test` 以外では API は起動しない。
 
 ## 名前の決まり（Compose・コンテナ・ラベルは、JobNavi・DocuNavi にそろえた）

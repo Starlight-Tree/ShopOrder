@@ -1,7 +1,7 @@
 package main
 
 // worker: 30 秒ごとに、支払い期限を過ぎた注文を取り消して在庫の確保を戻す（expireStale）。宅配（P2）の模擬の進行（mockTick。既定は off）も、ここで回す
-// （backend/app/worker.py の移植）。
+// （backend/app/worker.py の移植）。1 日 1 回、夜間に、在庫の台帳と残高を照合する（nightlyReconcile。RECONCILE_HOUR）。
 //
 //	api worker
 //
@@ -42,6 +42,10 @@ func workerMain() int {
 		logf("設定エラー: %v", err)
 		return 1
 	}
+	if err := checkSettings(func() { reconcileHour(); localUTCOffsetHours() }); err != nil {
+		logf("設定エラー: %v", err)
+		return 1
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	startCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
@@ -55,15 +59,18 @@ func workerMain() int {
 	dbPool = pool
 	interval := workerInterval()
 	logf("worker を開始しました（%s 秒ごと）", strconv.FormatFloat(interval.Seconds(), 'f', -1, 64))
-	for ctx.Err() == nil {
-		func() {
-			defer func() {
-				if rec := recover(); rec != nil { // 1 回の失敗で止めない。例外の本文（接続情報を含みうる）は出さず、種類だけ
-					logf("巡回に失敗しました（%s）", panicKind(rec))
-				}
-			}()
-			workerRunOnce()
+	guarded := func(what string, f func()) {
+		defer func() {
+			if rec := recover(); rec != nil { // 1 回の失敗で止めない。例外の本文（接続情報を含みうる）は出さず、種類だけ
+				logf("%sに失敗しました（%s）", what, panicKind(rec))
+			}
 		}()
+		f()
+	}
+	var nightly nightlyReconcile
+	for ctx.Err() == nil {
+		guarded("巡回", func() { workerRunOnce() })
+		guarded("在庫の照合", nightly.runIfDue)
 		select {
 		case <-ctx.Done():
 		case <-time.After(interval):

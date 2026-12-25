@@ -1,7 +1,7 @@
 package main
 
 // ShopOrder の API（Go）。backend/（Python・FastAPI）の置き換え。設定は環境変数で渡す（settings.go）。
-// 1 つのバイナリ api が、引数なしか serve で API、ほかはサブコマンド（migrate・seed・worker・analytics-build・e2e-server・healthcheck）。
+// 1 つのバイナリ api が、引数なしか serve で API、ほかはサブコマンド（migrate・seed・worker・reconcile・analytics-build・e2e-server・healthcheck）。
 
 import (
 	"context"
@@ -47,6 +47,8 @@ func runCLI(args []string) int {
 		return seedMain(args[1:])
 	case "worker":
 		return workerMain()
+	case "reconcile":
+		return reconcileMain()
 	case "e2e-server":
 		return e2eServerMain()
 	case "analytics-build":
@@ -54,7 +56,7 @@ func runCLI(args []string) int {
 	case "healthcheck":
 		return healthcheckMain()
 	}
-	fmt.Println("usage: api [serve | migrate | seed | worker | analytics-build | e2e-server | healthcheck] …")
+	fmt.Println("usage: api [serve | migrate | seed | worker | reconcile | analytics-build | e2e-server | healthcheck] …")
 	return 2
 }
 

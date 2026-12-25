@@ -6,6 +6,7 @@ package main
 //   - 台帳の符号つきの数量: reserve +n / release -n / consume -n（on_hand と reserved の両方）/ receive +n / waste -n / adjust ±n
 
 import (
+	"context"
 	"sort"
 	"time"
 )
@@ -209,7 +210,7 @@ func listStock(t *tx, storeID int, itemID *int) []stockRowOut {
 	return out
 }
 
-// reconcile は台帳から再計算した on_hand・reserved と、残高の食い違い（夜間の照合の本体）。食い違いが無ければ空。
+// reconcileStock は台帳から再計算した on_hand・reserved と、残高の食い違い（夜間の照合の本体）。食い違いが無ければ空。1 つの文で読むので、処理中の注文があっても、台帳と残高は同じ時点のもの。
 func reconcileStock(t *tx) []row {
 	return t.all("WITH led AS (SELECT store_id, item_id, " +
 		"COALESCE(SUM(qty) FILTER (WHERE kind IN ('receive', 'consume', 'waste', 'adjust')), 0) AS on_hand, " +
@@ -220,4 +221,74 @@ func reconcileStock(t *tx) []row {
 		"FROM stock_balances b FULL JOIN led l ON l.store_id = b.store_id AND l.item_id = b.item_id " +
 		"WHERE COALESCE(b.on_hand, 0) <> COALESCE(l.on_hand, 0) OR COALESCE(b.reserved, 0) <> COALESCE(l.reserved, 0) " +
 		"ORDER BY 1, 2")
+}
+
+const reconcileLogLimit = 20 // 食い違いの明細を、ログに出す件数の上限
+
+// reconcileReport は照合を 1 回流して、結果をログに出し、食い違いの件数を返す。見つけるだけで、直さない（直すのは、原因を確かめた人が、棚卸しの調整で）。
+func reconcileReport() int {
+	rows := inTx(func(t *tx) []row { return reconcileStock(t) })
+	if len(rows) == 0 {
+		logf("在庫の照合: 食い違いはありません")
+		return 0
+	}
+	logf("在庫の照合: 台帳と残高の食い違いが %d 件あります", len(rows))
+	for i, r := range rows {
+		if i == reconcileLogLimit {
+			logf("在庫の照合: ほか %d 件", len(rows)-i)
+			break
+		}
+		logf("在庫の照合: 店 %d・品目 %d  実在庫 残高 %d / 台帳 %d、確保 残高 %d / 台帳 %d", r.i("store_id"), r.i("item_id"),
+			orZero(r.iN("balance_on_hand")), orZero(r.iN("ledger_on_hand")), orZero(r.iN("balance_reserved")), orZero(r.iN("ledger_reserved")))
+	}
+	return len(rows)
+}
+
+func orZero(p *int) int { // 片方にしか無い行（NULL）は 0
+	if p == nil {
+		return 0
+	}
+	return *p
+}
+
+// nightlyReconcile は、worker の巡回から毎回呼ばれ、店のローカル時刻で 1 日 1 回、RECONCILE_HOUR 時を過ぎた最初の巡回で照合を流す。
+// 流した日はメモリーだけに持つ。worker を起動し直すと、その日にもう 1 回流れる（読むだけなので、害は無い）。失敗したら、次の巡回でやり直す。
+type nightlyReconcile struct{ lastRun dateOnly }
+
+func (n *nightlyReconcile) runIfDue() {
+	hour, now := reconcileHour(), localNow()
+	today := dateOf(now)
+	if hour < 0 || now.Hour() < hour || n.lastRun == today {
+		return
+	}
+	reconcileReport()
+	n.lastRun = today
+}
+
+// reconcileMain は reconcile の CLI（手で確かめるとき・外の定期実行から呼ぶとき）。終了コード: 0 = 合っている / 1 = 食い違いがある・流せなかった。
+func reconcileMain() (code int) {
+	url, err := safeDatabaseURL()
+	if err != nil {
+		logf("設定エラー: %v", err)
+		return 1
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	pool, err := openPool(ctx, url, 1)
+	if err != nil {
+		logf("DB に接続できません (%T)", err)
+		return 1
+	}
+	defer pool.Close()
+	dbPool = pool
+	defer func() {
+		if rec := recover(); rec != nil { // 例外の本文（接続情報を含みうる）は出さず、種類だけ
+			logf("在庫の照合に失敗しました（%s）", panicKind(rec))
+			code = 1
+		}
+	}()
+	if reconcileReport() > 0 {
+		return 1
+	}
+	return 0
 }

@@ -122,6 +122,29 @@ func localUTCOffsetHours() int { return envIntRange("LOCAL_UTC_OFFSET_HOURS", "9
 // trustedProxyHops は、API の手前にある、信頼するプロキシの段数（X-Forwarded-For の右から数える）。既定の 0 は、ヘッダーを見ずに接続元のアドレスを使う。
 func trustedProxyHops() int { return envIntRange("TRUSTED_PROXY_HOPS", "0", 0, 10) }
 
+// reconcileHour は、worker が夜間の在庫の照合を流す時（店のローカル時刻の 0〜23）。off なら流さない（-1）。
+func reconcileHour() int {
+	if envGet("RECONCILE_HOUR", "3") == "off" {
+		return -1
+	}
+	return envIntRange("RECONCILE_HOUR", "3", 0, 23)
+}
+
+// checkSettings は、f（設定の読み取り）の設定ミスを error にする。
+func checkSettings(f func()) (err error) {
+	defer func() {
+		if rec := recover(); rec != nil {
+			se, ok := rec.(settingsError)
+			if !ok {
+				panic(rec)
+			}
+			err = se
+		}
+	}()
+	f()
+	return nil
+}
+
 func dbPoolMax() int {
 	n, ok := pyIntFromString(envGet("DB_POOL_MAX", "10"))
 	if !ok {
