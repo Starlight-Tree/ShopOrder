@@ -42,6 +42,8 @@ services:
       # Compose の frontend サービス（/app/node_modules・/app/.next）とも別のボリューム。
       - dev-node-modules:/workspaces/ShopOrder/frontend/node_modules
       - dev-next:/workspaces/ShopOrder/frontend/.next
+      # E2E の Chromium（.devcontainer/install-playwright.sh が入れる。作り直しても残る）
+      - playwright-browsers:/home/vscode/.cache/ms-playwright
     tmpfs:
       # DB のバックアップの代わりに、空のフォルダーを見せる（書き込めない。バックアップと復元はホストで行う）
       - /workspaces/ShopOrder/backups:size=1m,mode=0555
@@ -110,3 +112,5 @@ volumes:
     name: shoporder-dev-node-modules
   dev-next:
     name: shoporder-dev-next
+  playwright-browsers:
+    name: shoporder-playwright-browsers

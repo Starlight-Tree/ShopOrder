@@ -28,6 +28,8 @@
 	"postCreateCommand": {
 		"claude-volume": "sudo chown -R vscode:vscode /home/vscode/.claude",
 		"dependency-volumes": "sudo chown vscode:vscode /workspaces/ShopOrder/frontend/node_modules /workspaces/ShopOrder/frontend/.next",
+		// E2E の Chromium。専用のボリュームに入るので、取得は初回と、版を上げたときだけ。失敗しても、コンテナの作成は続ける。
+		"playwright": "bash .devcontainer/install-playwright.sh || true",
 		"tools": "for t in docker psql python3 go node npm git; do command -v $t >/dev/null || echo missing: $t >&2; done; docker --version; docker compose version"
 	},
 	"customizations": {
