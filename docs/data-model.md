@@ -99,9 +99,21 @@
 - `delivery_slots.booked <= capacity`、`business_date` は NOT NULL。
 - 状態遷移はアプリが表で検査し、`order_events` へ記録する。許されない遷移は 409。
 
-## 状態（2026-11-21）
+## 状態（2026-11-21 に実装。その後の変更に合わせて更新）
 
-マイグレーション 0002〜0004 で、次の表を実装した（P1 の範囲）: `stock_items` `recipe_lines` `stock_balances` `stock_movements`（0002）、`users` `carts` `cart_items` `checkout_proposals` `staff_accounts` `staff_sessions` `staff_login_attempts`（0003）、`orders` `order_items` `order_events` `payments` `idempotency_keys` `stock_reservations` `stock_reservation_lines` `store_order_counters` `loyalty_ledger`（0004）。**配達・分析・チャットの表も実装済み**（2026-12-25 にマイグレーションを読んで確認）: `delivery_zones` `zone_travel_minutes` `store_zones` `delivery_slots` `couriers` `addresses` `deliveries`（0005）、`analytics` スキーマの `daily_store_summary` `daily_store_item_sales` `daily_store_hourly` `daily_stock_levels` `daily_stock_waste` `customer_pseudonyms` `customer_rfm` `customer_monthly` `build_state`（0006）、`chat_threads` `chat_messages` `chat_tool_calls` `chat_usage`（0007）。**`option_groups`・`options`・`allergens`・`store_menu`・`stock_lots`・`analytics.daily_delivery_stats` は未実装。**
+マイグレーションごとに足した表（2026-12-26 に SQL を読んで確認）:
+
+| 番号 | 足した表 |
+|---|---|
+| 0001 | `areas` `stores` `store_closures` `menu_items` `menu_variants` |
+| 0002（P1） | `stock_items` `recipe_lines` `stock_balances` `stock_movements` |
+| 0003（P1） | `users` `carts` `cart_items` `checkout_proposals` `staff_accounts` `staff_sessions` `staff_login_attempts` |
+| 0004（P1） | `orders` `order_items` `order_events` `payments` `idempotency_keys` `stock_reservations` `stock_reservation_lines` `store_order_counters` `loyalty_ledger` |
+| 0005（配達） | `delivery_zones` `zone_travel_minutes` `store_zones` `delivery_slots` `couriers` `addresses` `deliveries` |
+| 0006（分析。`analytics` スキーマ） | `daily_store_summary` `daily_store_item_sales` `daily_store_hourly` `daily_stock_levels` `daily_stock_waste` `customer_pseudonyms` `customer_rfm` `customer_monthly` `build_state` |
+| 0007（チャット） | `chat_threads` `chat_messages` `chat_tool_calls` `chat_usage` |
+
+**未実装:** `option_groups`・`options`・`allergens`・`store_menu`・`stock_lots`・`order_messages`（設計の「最初から入れる」はしていない。連絡スレッドは P5）・`analytics.daily_delivery_stats`。
 
 設計から変えた点（理由つき）:
 

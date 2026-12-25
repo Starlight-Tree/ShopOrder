@@ -1,6 +1,6 @@
 # 開発
 
-入口は [README.md](../README.md)（起動の手順）。ここは、テスト・マイグレーション・ダミーデータ・名前の決まり。数字と状態は 2026-11-21 時点で、コードを読んで確かめたもの（実行して確かめたものは、そう書く）。
+入口は [README.md](../README.md)（起動の手順）。ここは、テスト・マイグレーション・ダミーデータ・名前の決まり。数字と状態は、コードを読んで確かめたもの（実行して確かめたものは、そう書く）。2026-11-21 に書き、Go への置き換え（2026-11-26）とその後の変更に合わせて更新している。
 
 ## 開発コンテナ
 
@@ -24,7 +24,7 @@
 
 - `docker compose run --rm migrate` / `seed`、`up --build`（プロキシがコンテナの作成を拒否する）。
 - **orphan の警告**: ホストで、ルートの `docker-compose.yml` だけを読む `docker compose up` などを流すと、`Found orphan containers (shoporder-devcontainer, shoporder-test-db)` と出る。`dev` と `test-db` は `.devcontainer/docker-compose.yml` の定義で、同じプロジェクト `shoporder` に属すため。**無害で、放置してよい。`--remove-orphans` は付けない**（開発コンテナと `test-db` が消える）。警告だけ消すなら、`COMPOSE_IGNORE_ORPHANS=true` を付けて流す（`.env` に足すなら、ユーザーが行う）。ソースで確認: 2026-11-26 に、`docker compose up -d db` で警告が出ること、この変数を付けると出ないことを実測した。
-- `docker exec` での `pg_dump`（上の「マイグレーション」）。`docker logs`（CLI は inspect を呼ぶので、プロキシが拒否する）。
+- `docker exec` での `pg_dump`（下の「マイグレーション」）。`docker logs`（CLI は inspect を呼ぶので、プロキシが拒否する）。
 - `git worktree` の作成・削除。`.git` をホストと共有しているが、ワークツリーの登録は絶対パスを持つ。コンテナの中の `git worktree prune` は、ホストのワークツリーの登録を消す。
 - `.devcontainer/` の編集と、コンテナの再ビルド・再作成。
 

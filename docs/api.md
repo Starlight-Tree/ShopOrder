@@ -1,6 +1,6 @@
-# API の約束（P1: 店頭受け取りの注文）
+# API の約束
 
-画面とバックエンドの境目。実装は `backend/`（Go。経路は `routes*.go`）、画面は `frontend/`。動きの決まりは [order-flow.md](order-flow.md)、表は [data-model.md](data-model.md)。宅配（P2）・チャット（P3）・分析（P4）は、この約束を足していく。
+画面とバックエンドの境目。実装は `backend/`（Go。経路は `routes*.go`）、画面は `frontend/`。動きの決まりは [order-flow.md](order-flow.md)、表は [data-model.md](data-model.md)。店頭受け取り（P1）の約束が土台で、宅配（P2）・分析（P4）・チャット（P3）は下の各節にある。
 
 ## 共通
 
@@ -77,7 +77,7 @@
 
 | API | 内容 |
 |---|---|
-| `POST /api/staff/login` `{email, password}` | `{token, expires_at, staff}`。誤りは 401 `invalid_credentials`（理由を分けない）。連続の失敗はレート制限（429 `too_many_attempts`。下の「ログインの制限」） |
+| `POST /api/staff/login` `{email, password}` | `{token, expires_at, staff}`。誤りは 401 `invalid_credentials`（理由を分けない）。連続の失敗はレート制限（429 `too_many_attempts`。上の「認証」の「ログインの制限」） |
 | `POST /api/staff/logout` | 204。トークンを無効にする |
 | `GET /api/staff/me` | `Staff` |
 | `GET /api/staff/orders?status=paid,accepted,preparing,ready&store_id=` | 自店の注文（店長は `store_id` で選ぶ。省略で全店）。古い順。顧客の個人情報は含めない |
@@ -87,7 +87,7 @@
 
 `StaffOrder` = `Order`（`payment` を除く）+ `allowed_actions: ["accept", "cancel"]` など。顧客の名前・メールは出さない（呼び出しは受け取り番号 `pickup_no`）。
 
-## 状態（2026-11-21）
+## 状態（2026-11-21 に実装。その後の変更に合わせて更新）
 
 **バックエンドは、この契約の全エンドポイントを実装した**（`backend/routes*.go`。画面は別。段階の状態は [roadmap.md](roadmap.md)）。契約を変えた点・足した点は次のとおり（フロントエンドの `contract.ts` に合わせる場合は、ここを見る）。
 
@@ -282,18 +282,96 @@
 | 配達員（`courier`） | 403 `forbidden` | 403 `forbidden` |
 | 顧客（トークンなし・`X-Dev-User` だけ） | 401 `unauthorized` | 401 `unauthorized` |
 
-共通: `store_id`（整数 1 以上。存在しなければ 404 `store_not_found`）。日付は営業日（ISO 8601 の日付）。金額はルミの整数。期間は、確定した日（昨日まで）。範囲外の値は 422（入力の形の誤り）。応答の `scope` は `{all_stores, store_id, store_name}`。
+共通: `store_id`（整数 1 以上。存在しなければ 404 `store_not_found`）。日付は営業日（ISO 8601 の日付）。金額はルミの整数。期間は、確定した日（昨日まで）。範囲外の値は 422（入力の形の誤り）。応答の `scope`（下の `Scope`）は `{all_stores, store_id, store_name}`。例の値は、ダミーの履歴のもの。
 
-| API | 内容 |
-|---|---|
-| `GET /api/analytics/overview?store_id=` | 今日の概況: `{scope, business_date, sales_lumi, orders, avg_ticket_lumi \| null, in_progress, open_stores, store_count, closed_reason \| null, yesterday: {business_date, state, sales_lumi \| null, orders \| null, avg_ticket_lumi \| null}}`。当日は元データから都度。1 店で今日が休業なら `closed_reason`（`temporary_closure` / `weekly_closed`） |
-| `GET /api/analytics/sales?grain=day\|week\|month&count=&store_id=` | 売上の推移。`count` の既定は日 28・週 12・月 3（上限 日 90・週 26・月 12）。`{scope, grain, from, to, points: [{start, sales_lumi \| null, orders \| null, open_days, state}], total: {sales_lumi, orders, open_days, missing_days}, previous: {from, to}, comparison}`。`state` は `open`（営業日。売上 0 を含む）/ `closed`（休業。値は null）/ `not_built`（未集計。null）/ `partial`（一部の店が未集計。null）。`comparison` は `{state: "ok", previous_sales_lumi, change_pct}` か `{state: "not_comparable", reason, message}`（`reason`: `previous_missing` / `current_missing` / `weekday_mismatch` / `open_days_mismatch` / `previous_zero`）。期間は、昨日までに確定した日・週・月 |
-| `GET /api/analytics/products?days=&store_id=` | 商品別（ABC）。`days` は 7〜90（既定 28）。`{scope, from, to, days, totals: {sales_lumi, qty, cups}, items: [{item_id, code, name, category, qty, sales_lumi, share_pct, cum_share_pct, abc}]}`。売上の大きい順 |
-| `GET /api/analytics/hourly?days=&store_id=` | 曜日 × 時間帯の注文数。`{scope, from, to, days, hours: [8, 9, …], cells: [{weekday (1 = 月 … 7 = 日), hour, orders, sales_lumi}], store_days: [{weekday, store_days}], max_orders}`。注文のあるセルだけ |
-| `GET /api/analytics/stock?store_id=` | 在庫。`{scope, use_from, use_to, waste_from, waste_to, items: [{item_id, code, name, kind, unit, on_hand, reserved, avg_daily_use, days_of_cover \| null, gap_to_reorder, reorder_point, low_stores, store_count, low}], waste: [{item_id, code, name, unit, total, by_reason: {expired, damaged, quality, other}, waste_rate_pct}]}`。全店のときは、品目ごとに店をまとめる（残量・消費は合計、残日数・発注点との差は最も厳しい店） |
-| `GET /api/analytics/customers` | 顧客（全店の店長だけ）。`{as_of, min_cell: 5, total_customers \| null, segments: [{segment, label, customers \| null, suppressed}], grid: [{r, f, customers \| null, suppressed}], repurchase_rate_pct \| null, avg_orders \| null, avg_spend_lumi \| null, at_risk_customers \| null, cohorts: {rows: [{cohort, size \| null, suppressed, includes_existing, cells: [{offset, customers \| null, rate_pct \| null, suppressed, in_progress}]}], max_offset}}`。**人数のセルは 5 人未満が `null`**（`suppressed: true`。引き算で戻せるときは、5 人以上のセルも `null`。[metrics.md](metrics.md)「最小の集計単位」）。`segments` に隠したセルがあれば `total_customers` も `null`。仮名 ID・氏名・メールは含まない |
+### 今日の概況
 
-### 状態（2026-11-21）
+`GET /api/analytics/overview?store_id=`
+
+```json
+{ "scope": Scope, "business_date": "2026-11-26", "sales_lumi": 3470, "orders": 5, "avg_ticket_lumi": 694 | null,
+  "in_progress": 0, "open_stores": 11, "store_count": 12, "closed_reason": null | "temporary_closure" | "weekly_closed",
+  "yesterday": {"business_date": "2026-11-25", "state": "open", "sales_lumi": 21670 | null, "orders": 27 | null, "avg_ticket_lumi": 803 | null} }
+```
+
+- 当日は元データから都度。
+- `closed_reason` は、1 店で今日が休業のときだけ付く。
+
+### 売上の推移
+
+`GET /api/analytics/sales?grain=day|week|month&count=&store_id=`
+
+```json
+{ "scope": Scope, "grain": "day", "from": "2026-10-29", "to": "2026-11-25",
+  "points": [{"start": "2026-10-29", "sales_lumi": 4590 | null, "orders": 8 | null, "open_days": 1, "state": "open"}],
+  "total": {"sales_lumi": 107100, "orders": 113, "open_days": 28, "missing_days": 0},
+  "previous": {"from": "2026-10-01", "to": "2026-10-28"},
+  "comparison": {"state": "ok", "previous_sales_lumi": 84180, "change_pct": 27.2}
+              | {"state": "not_comparable", "reason": "open_days_mismatch", "message": "<固定の日本語>"} }
+```
+
+- `count` の既定は日 28・週 12・月 3（上限 日 90・週 26・月 12）。期間は、昨日までに確定した日・週・月。
+- `points[].state`: `open`（営業日。売上 0 を含む）/ `closed`（休業。値は null）/ `not_built`（未集計。null）/ `partial`（一部の店が未集計。null）。
+- `comparison.reason`: `previous_missing` / `current_missing` / `weekday_mismatch` / `open_days_mismatch` / `previous_zero`（意味は [metrics.md](metrics.md)「前期比」）。
+
+### 商品別（ABC）
+
+`GET /api/analytics/products?days=&store_id=`
+
+```json
+{ "scope": Scope, "from": "2026-10-29", "to": "2026-11-25", "days": 28,
+  "totals": {"sales_lumi": 602930, "qty": 1138, "cups": 869},
+  "items": [{"item_id": 1, "code": "oasis-blend", "name": "オアシスブレンド", "category": "drink", "qty": 295, "sales_lumi": 132960,
+             "share_pct": 22.1, "cum_share_pct": 22.1, "abc": "A"}] }
+```
+
+- `days` は 7〜90（既定 28）。`items` は売上の大きい順。
+
+### 曜日 × 時間帯の注文数
+
+`GET /api/analytics/hourly?days=&store_id=`
+
+```json
+{ "scope": Scope, "from": "2026-10-29", "to": "2026-11-25", "days": 28, "hours": [7, 8, 9, …],
+  "cells": [{"weekday": 1, "hour": 7, "orders": 7, "sales_lumi": 7240}],
+  "store_days": [{"weekday": 1, "store_days": 44}], "max_orders": 22 }
+```
+
+- `weekday` は 1 = 月 … 7 = 日。`cells` は、注文のあるセルだけ。
+
+### 在庫
+
+`GET /api/analytics/stock?store_id=`
+
+```json
+{ "scope": Scope, "use_from": "2026-11-12", "use_to": "2026-11-25", "waste_from": "2026-10-27", "waste_to": "2026-11-25",
+  "items": [{"item_id": 2, "code": "milk", "name": "牛乳", "kind": "material", "unit": "ml", "on_hand": 236530, "reserved": 0,
+             "avg_daily_use": 2165.7, "days_of_cover": 60.6 | null, "gap_to_reorder": -2900, "reorder_point": 4000,
+             "low_stores": 1, "store_count": 12, "low": true}],
+  "waste": [{"item_id": 8, "code": "bread", "name": "パン", "unit": "個", "total": 69,
+             "by_reason": {"expired": 28, "damaged": 12, "quality": 19, "other": 10}, "waste_rate_pct": 77.5}] }
+```
+
+- 全店のときは、品目ごとに店をまとめる（残量・消費は合計、残日数・発注点との差は最も厳しい店）。
+
+### 顧客（全店の店長だけ）
+
+`GET /api/analytics/customers`
+
+```json
+{ "as_of": "2026-11-26", "min_cell": 5, "total_customers": 119 | null,
+  "segments": [{"segment": "loyal", "label": "常連", "customers": 18 | null, "suppressed": false}],
+  "grid": [{"r": 3, "f": 1, "customers": 27 | null, "suppressed": false}],
+  "repurchase_rate_pct": 82.4 | null, "avg_orders": 14.8 | null, "avg_spend_lumi": 13602 | null, "at_risk_customers": 23 | null,
+  "cohorts": {"rows": [{"cohort": "2026-08-01", "size": 36 | null, "suppressed": false, "includes_existing": true,
+                        "cells": [{"offset": 3, "customers": 31 | null, "rate_pct": 86.1 | null, "suppressed": false, "in_progress": true}]}],
+              "max_offset": 3} }
+```
+
+- **人数のセルは 5 人未満が `null`**（`suppressed: true`。引き算で戻せるときは、5 人以上のセルも `null`。[metrics.md](metrics.md)「最小の集計単位」）。`segments` に隠したセルがあれば `total_customers` も `null`。
+- 仮名 ID・氏名・メールは含まない。
+
+### 状態（2026-11-21 に実装。その後の変更に合わせて更新）
 
 バックエンド・画面とも実装した（店頭受け取りだけ。宅配の分析は P2 の後）。集計の作成は `api analytics-build`（[metrics.md](metrics.md)）。ダミーの履歴は `DEMO_DATA=allow api seed --reset --history`。**この節のエンドポイントは、API の約束としては新設**（P1 の契約を変えていない）。
 
@@ -344,4 +422,4 @@ error                  {errorText}                                              
 
 `search_menu`・`get_item`・`get_cart`・`set_cart_item`・`set_fulfillment`・`check_slots`・`propose_checkout`・`list_my_orders`・`get_order_status` の 9 つだけ（[chat.md](chat.md)「ツール」）。引数に `user_id`・`store_id` は無く、余分な引数は拒否する。1 ターンの書き込み（`set_cart_item`・`set_fulfillment`・`propose_checkout`）は 3 回まで。宅配（`set_fulfillment` の `delivery`・`check_slots`）は準備中で、`delivery_unavailable` を返す（P2 まで）。ツール呼び出しは `chat_tool_calls` に残る（名前・引数・状態 `ok` / `error` / `rejected`・結果・カートの版の前後）。
 
-**状態（2026-11-21）:** 上のすべてをバックエンドに実装した。実モデルは未接続（`CHAT_MODEL=mock`。`gemini` は起動時にエラー）。
+**状態（2026-11-21 に実装。その後の変更に合わせて更新）:** 上のすべてをバックエンドに実装した。実モデルは未接続（`CHAT_MODEL=mock`。`gemini` は起動時にエラー）。
