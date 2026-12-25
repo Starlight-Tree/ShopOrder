@@ -99,3 +99,55 @@ func TestReconcileReportsMismatchesWithoutChangingAnything(t *testing.T) {
 		t.Error("照合は、見つけるだけで直さない")
 	}
 }
+
+// ---- 冪等キーの掃除 ----
+
+func TestIdempotencyKeysAreSweptOnlyWhenEnabledAndOld(t *testing.T) {
+	s := newShop(t)
+	v := s.variant("americano", "M", "hot")
+	oldUser, freshUser := s.user(), s.user()
+	oldOrder := s.order(oldUser, "rock-plaza", [][2]int{{v, 1}})
+	s.order(freshUser, "rock-plaza", [][2]int{{v, 1}})
+	withTx(func(tx *tx) {
+		tx.exec("DELETE FROM idempotency_keys WHERE user_id NOT IN (SELECT id FROM users WHERE auth_user_id = ANY($1))", []string{"dev:" + oldUser["X-Dev-User"], "dev:" + freshUser["X-Dev-User"]})
+		tx.exec("UPDATE idempotency_keys SET created_at = $1 WHERE user_id = (SELECT id FROM users WHERE auth_user_id = $2)", utcNow().Add(-idempotencyKeep-time.Minute), "dev:"+oldUser["X-Dev-User"])
+	})
+	keys := func() int {
+		return inTx(func(tx *tx) int { return tx.one("SELECT count(*) AS n FROM idempotency_keys").i("n") })
+	}
+	sweepRun() // 既定は off
+	if n := keys(); n != 2 {
+		t.Fatalf("既定（off）で消えた: 残り %d", n)
+	}
+	t.Setenv("IDEMPOTENCY_SWEEP", "on")
+	sweepRun()
+	if n := keys(); n != 1 {
+		t.Errorf("保持期間を過ぎた 1 件だけが消えるはず: 残り %d", n)
+	}
+	if code := s.getJSON("/api/orders/"+oldOrder["public_id"].(string), oldUser, nil); code != 200 {
+		t.Errorf("注文は消えない: %d", code)
+	}
+}
+
+// キーを消したあとに同じキーで送り直されても、二重の注文にも 500 にもしない（orders にも UNIQUE (user_id, idempotency_key) がある）。
+func TestAResentKeyAfterTheSweepDoesNotCreateAnotherOrder(t *testing.T) {
+	s := newShop(t)
+	h := s.user()
+	lines := [][2]int{{s.variant("americano", "M", "hot"), 1}}
+	first := s.proposal(h, "rock-plaza", lines)
+	keyed := withHeader(h, "Idempotency-Key", "sweep-resend-0001")
+	s.must("POST", "/api/orders", keyed, map[string]any{"proposal_id": first["id"]}, 201)
+	withTx(func(tx *tx) { tx.exec("DELETE FROM idempotency_keys WHERE key = 'sweep-resend-0001'") })
+	second := s.proposal(h, "rock-plaza", lines)
+	for name, id := range map[string]any{"同じ許可証": first["id"], "新しい許可証": second["id"]} {
+		code, b, _ := s.do("POST", "/api/orders", keyed, map[string]any{"proposal_id": id})
+		if code != 422 || !strings.Contains(string(b), `"code":"idempotency_conflict"`) {
+			t.Errorf("%s: %d %s", name, code, b)
+		}
+	}
+	var orders []any
+	s.getJSON("/api/orders", h, &orders)
+	if len(orders) != 1 {
+		t.Errorf("注文 %d 件（1 件のはず）", len(orders))
+	}
+}

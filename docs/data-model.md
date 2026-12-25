@@ -45,7 +45,7 @@
 | `order_items` | id, order_id, variant_id, name_snapshot, unit_price_lumi, qty, options jsonb, line_total_lumi | **単価と名前のスナップショット**。価格を後で変えても過去の注文は変わらない |
 | `order_events` | id, order_id, from_status, to_status, actor_type, actor_id, reason, at | 状態遷移の履歴。配達の所要時間・追跡画面・連絡スレッドの元 |
 | `payments` | id, order_id, provider（mock / stripe…）, status（pending / paid / failed / refunded）, amount_lumi, provider_ref, idempotency_key | 模擬は即時または短い遅延で paid |
-| `idempotency_keys` | key, user_id, request_hash, response jsonb, created_at | `UNIQUE (user_id, key)`。同じキーで内容が違えば 422。24 時間以上保持 |
+| `idempotency_keys` | key, user_id, request_hash, response jsonb, created_at | `UNIQUE (user_id, key)`。同じキーで内容が違えば 422。7 日保持（掃除は `IDEMPOTENCY_SWEEP=on` のとき。[order-flow.md](order-flow.md)） |
 | `loyalty_ledger` | id, user_id, order_id, points, kind（earn / redeem / expire）, at | 会計 100 ルミごとに 1 点、最後の利用から 12 か月で失効、100 点で無料券（world.md の資料どおり） |
 
 ## 配達

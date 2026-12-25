@@ -123,6 +123,8 @@ services:
       LOCAL_UTC_OFFSET_HOURS: "${LOCAL_UTC_OFFSET_HOURS:-9}"
       # 在庫の台帳と残高を、1 日 1 回照合する時（店のローカル時刻の 0〜23。off で流さない）。食い違いは、直さずにログへ出す
       RECONCILE_HOUR: "${RECONCILE_HOUR:-3}"
+      # 作られて 7 日たった冪等キーを消すか（on / off。注文は消さない）。既定は off
+      IDEMPOTENCY_SWEEP: "${IDEMPOTENCY_SWEEP:-off}"
     depends_on:
       db:
         condition: service_healthy

@@ -454,6 +454,11 @@ func placeOrderOnce(customerID int, key, requestHash, proposalID string) (orderO
 			return
 		}
 
+		// キーの記録は掃除で消えていても、そのキーで確定した注文が残っていれば、もう確定しない（sweep.go。消えた後では、同じ本文の再送かを確かめられない）
+		if t.one("SELECT 1 FROM orders WHERE user_id = $1 AND idempotency_key = $2", customerID, key) != nil {
+			fail(422, "idempotency_conflict")
+		}
+
 		// 1b. 未払い（placed）の注文の上限。払わずに確定を繰り返して、店の在庫を押さえ続けることを防ぐ
 		if t.one("SELECT count(*) AS n FROM orders WHERE user_id = $1 AND status = 'placed'", customerID).i("n") >= maxUnpaidOrders {
 			fail(409, "too_many_unpaid_orders")

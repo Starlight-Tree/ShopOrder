@@ -130,6 +130,9 @@ func reconcileHour() int {
 	return envIntRange("RECONCILE_HOUR", "3", 0, 23)
 }
 
+// idempotencySweep は、保持期間を過ぎた冪等キーを worker が消すか。既定は off（消すと、そのキーの再送に同じ注文を返せなくなる）。
+func idempotencySweep() bool { return envOnOff("IDEMPOTENCY_SWEEP", "off") }
+
 // checkSettings は、f（設定の読み取り）の設定ミスを error にする。
 func checkSettings(f func()) (err error) {
 	defer func() {

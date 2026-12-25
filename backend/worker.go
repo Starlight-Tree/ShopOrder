@@ -42,7 +42,7 @@ func workerMain() int {
 		logf("設定エラー: %v", err)
 		return 1
 	}
-	if err := checkSettings(func() { reconcileHour(); localUTCOffsetHours() }); err != nil {
+	if err := checkSettings(func() { reconcileHour(); localUTCOffsetHours(); idempotencySweep() }); err != nil {
 		logf("設定エラー: %v", err)
 		return 1
 	}

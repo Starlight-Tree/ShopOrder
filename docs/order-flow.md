@@ -89,6 +89,6 @@ cart(下書き) ─確定ボタン→ placed ─支払い→ paid ─店が受�
 - **ポイント:** `completed` で `floor(合計 / 100)` 点を、`loyalty_ledger`（`earn` は 1 注文に 1 回の部分 UNIQUE）と `users.loyalty_points` へ、同じトランザクションで。0 点なら台帳に書かない。失効・無料券の引き換え（`expire` / `redeem`）は表だけで、処理は未実装。
 - **ログイン:** 失敗の回数は、email ごと・接続元（IP）ごと・全体で制限する（[api.md](api.md)「認証」の「ログインの制限」）。email を狙った締め出しはできる（未対策）。
 - **夜間の照合:** worker が 1 日 1 回（`RECONCILE_HOUR`。既定は店のローカル時刻の 3 時を過ぎた最初の巡回）、台帳から残高を計算し直して比べる。食い違いは、直さずに、店・品目・数だけをログに出す。手で流すときは `api reconcile`（終了コード 0 = 合っている / 1 = 食い違いか失敗）。
-- **冪等キーの期限切れの削除**は未実装。
+- **冪等キーの掃除:** worker が、作られて 7 日たったキーを消す（`IDEMPOTENCY_SWEEP=on` のときだけ。既定は off）。注文は消さない。消えたあとに同じキーで送り直されたら、同じ本文でも 422 `idempotency_conflict`（二重の注文は作らない）。
 
 **確認の範囲（2026-11-21、ソースの実行で確認）:** `backend/tests/` の 91 件（既存の 16 件を含む）が、使い捨ての Postgres 17.11 で全て通った（`TEST_DATABASE_URL=… pytest -q -rs`、skip 0。同じ全体を 3 回、同時実行のテストを 5 回繰り返して、いずれも通った）。`python -m app.worker` を実プロセスで動かし、期限切れの注文が取り消されて確保が戻り、SIGTERM で止まることを見た。`docker compose` の `worker` サービスは構文の検査（`docker compose config -q`）までで、イメージのビルド・起動は未確認。画面との結合・実際の uvicorn 越しの負荷（複数プロセスの API）は未確認。
