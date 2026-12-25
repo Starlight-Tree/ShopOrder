@@ -343,9 +343,6 @@ type courierDeliveryOut struct {
 	AllowedActions  []string           `json:"allowed_actions"`
 }
 
-// strPtr は空でない文字列のポインター（nil なら nil）。
-func strPtrOf(s *string) *string { return s }
-
 // emptyIfNil は nil の配列を空の配列にする（JSON で null にしない）。
 func emptyIfNil[T any](s []T) []T {
 	if s == nil {

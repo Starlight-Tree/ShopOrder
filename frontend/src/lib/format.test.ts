@@ -1,16 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { closedLabel, formatLumi, priceRange, seasonLabel, soldWindowLabel } from './format';
+import { closedLabel, formatLumi, seasonLabel, soldWindowLabel } from './format';
 
-describe('formatLumi / priceRange', () => {
+describe('formatLumi', () => {
   it('ルミの金額に桁区切りを付ける', () => {
     expect(formatLumi(450)).toBe('450 ルミ');
     expect(formatLumi(1800)).toBe('1,800 ルミ');
-  });
-
-  it('価格の範囲。1 つだけなら範囲にしない。空なら空', () => {
-    expect(priceRange([{ price_lumi: 450 }])).toBe('450 ルミ');
-    expect(priceRange([{ price_lumi: 520 }, { price_lumi: 380 }, { price_lumi: 450 }])).toBe('380〜520 ルミ');
-    expect(priceRange([])).toBe('');
   });
 });
 

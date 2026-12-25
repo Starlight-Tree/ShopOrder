@@ -13,7 +13,6 @@ import (
 	"encoding/json"
 	"math/big"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -669,5 +668,3 @@ func awardPoints(t *tx, order row, now time.Time) {
 		t.exec("UPDATE users SET loyalty_points = loyalty_points + $1 WHERE id = $2", points, order.i("user_id"))
 	}
 }
-
-var _ = sort.Ints

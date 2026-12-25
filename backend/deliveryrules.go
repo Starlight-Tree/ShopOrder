@@ -22,7 +22,6 @@ const (
 	slotDaysAhead  = 7 // 枠を出す日数（今日を含めて 8 日分）
 	prepMinutes    = 15
 	leadMinutes    = 30
-	pinDigits      = 4
 	pinMaxAttempts = 5
 	pinTTL         = 24 * time.Hour
 	addressLimit   = 10 // 1 人が持てる住所の数

@@ -61,23 +61,6 @@ func parseUUIDStrict(in string) (string, string) {
 	return canonicalUUID(strings.Join(groups, "")), ""
 }
 
-// parseUUIDLoose は Python の uuid.UUID(str) と同じ読み方（本文の文字列用）。読めなければ ok=false。
-func parseUUIDLoose(in string) (string, bool) {
-	h := strings.ReplaceAll(in, "urn:", "")
-	h = strings.ReplaceAll(h, "uuid:", "")
-	h = strings.Trim(h, "{}")
-	h = strings.ReplaceAll(h, "-", "")
-	if len(h) != 32 {
-		return "", false
-	}
-	for i := 0; i < len(h); i++ {
-		if !isHexByte(h[i]) {
-			return "", false
-		}
-	}
-	return canonicalUUID(h), true
-}
-
 // pathUUID は {name} を UUID として読む。読めなければ 422（uuid_parsing）。
 func (v *validation) pathUUID(name, raw string) (string, bool) {
 	id, msg := parseUUIDStrict(raw)

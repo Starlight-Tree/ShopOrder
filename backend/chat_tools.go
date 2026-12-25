@@ -67,7 +67,6 @@ type toolResult struct {
 	status     string         // ok / error / rejected
 	cartBefore *int
 	cartAfter  *int
-	replayed   bool
 }
 
 func okResult(summary string, payload map[string]any, cards []any) toolResult {
@@ -821,7 +820,7 @@ func priorTool(ctx *turnContext, call toolCall) *toolResult {
 	}
 	return &toolResult{
 		ok: asBool(payload["ok"]), payload: payload, summary: rw.s("result_summary"), status: rw.s("status"),
-		cartBefore: rw.iN("cart_version_before"), cartAfter: rw.iN("cart_version_after"), replayed: true,
+		cartBefore: rw.iN("cart_version_before"), cartAfter: rw.iN("cart_version_after"),
 	}
 }
 

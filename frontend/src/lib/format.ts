@@ -1,18 +1,9 @@
 import { WEEKDAYS } from './labels';
-import type { MenuItem, Variant } from './types';
+import type { MenuItem } from './types';
 
 /** 金額（ルミ。整数）。例: 1800 → "1,800 ルミ" */
 export function formatLumi(amount: number): string {
   return `${amount.toLocaleString('ja-JP')} ルミ`;
-}
-
-/** 価格の範囲。1 つなら "450 ルミ"、複数なら "380〜520 ルミ" */
-export function priceRange(variants: Pick<Variant, 'price_lumi'>[]): string {
-  if (variants.length === 0) return '';
-  const prices = variants.map((v) => v.price_lumi);
-  const min = Math.min(...prices);
-  const max = Math.max(...prices);
-  return min === max ? formatLumi(min) : `${min.toLocaleString('ja-JP')}〜${formatLumi(max)}`;
 }
 
 /** 定休日。無ければ「年中無休」 */

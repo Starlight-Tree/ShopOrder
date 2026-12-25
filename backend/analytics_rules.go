@@ -27,7 +27,6 @@ const (
 var (
 	segments      = []string{"loyal", "regular", "light", "at_risk", "dormant"}
 	segmentLabels = map[string]string{"loyal": "常連", "regular": "通い", "light": "ときどき", "at_risk": "離れかけ", "dormant": "休眠"}
-	wasteReasons  = []string{"expired", "damaged", "quality", "other"}
 )
 
 type wastePattern struct {

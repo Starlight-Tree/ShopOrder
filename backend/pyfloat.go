@@ -41,5 +41,3 @@ func pyFloatPtr(x *float64) *pyFloat {
 	f := pyFloat(*x)
 	return &f
 }
-
-func f64(x float64) *float64 { return &x }

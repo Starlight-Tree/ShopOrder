@@ -19,8 +19,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-const dbTimeout = 15 * time.Second
-
 var dbPool *pgxpool.Pool
 
 type dbError struct{ err error }

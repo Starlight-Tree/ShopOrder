@@ -19,7 +19,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
-	"os"
 	"time"
 )
 
@@ -331,5 +330,3 @@ func analyticsBuildMain(args []string) int {
 	fmt.Printf("作成しました（%s）: %s\n", span, line)
 	return 0
 }
-
-var _ = os.Stdout
