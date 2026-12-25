@@ -8,7 +8,7 @@
   --tag-bg: #e9eefc;
   --tag-text: #1f3bab;
   --radius: 12px;
-  --font: system-ui, -apple-system, 'Segoe UI', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', Meiryo, sans-serif;
+  --font: var(--font-inter), 'Noto Sans JP Variable', system-ui, -apple-system, 'Segoe UI', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', Meiryo, sans-serif;
 }
 
 @media (prefers-color-scheme: dark) {
