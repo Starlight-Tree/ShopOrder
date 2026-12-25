@@ -24,7 +24,7 @@ jobs:
     # DB を使うテストのための、使い捨ての Postgres。テスト専用のダミーの認証情報で、秘密情報は入っていない。
     services:
       postgres:
-        image: postgres:17
+        image: postgres:17@sha256:b8faeff7712663c2773a190181e1246e37e364b887611c04658c28b44e2408fe
         env:
           POSTGRES_PASSWORD: postgres
         ports:
@@ -136,7 +136,7 @@ jobs:
     timeout-minutes: 20
     services:
       postgres:
-        image: postgres:17
+        image: postgres:17@sha256:b8faeff7712663c2773a190181e1246e37e364b887611c04658c28b44e2408fe
         env:
           POSTGRES_PASSWORD: postgres
         ports:

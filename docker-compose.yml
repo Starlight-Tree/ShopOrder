@@ -4,12 +4,13 @@
 #   http://localhost:3400            # 画面
 #   http://localhost:8400/health     # API の死活確認（FastAPI の /docs は、Go への置き換えで無くなった。経路は docs/api.md）
 # 他のローカルのサービス（JobNavi 3200/8200、DocuNavi 3000）と同時に動かせるよう、ポートは 3400 / 8400 にしてある。変えない。
+# イメージはダイジェストまで固定する（タグの中身が変わっても、同じものを使う）。上げ方は docs/development.md の「イメージの版」。
 name: shoporder
 
 services:
   # 店・注文などのデータ。ホストにポートを公開せず、internal の backend-net（外へも出られない）にだけ置く。
   db:
-    image: postgres:17
+    image: postgres:17@sha256:b8faeff7712663c2773a190181e1246e37e364b887611c04658c28b44e2408fe
     container_name: shoporder-db
     # 表示用ラベル（VS Code のコンテナ一覧のグループ。JobNavi・DocuNavi と同じ local.ui.group）
     labels:
@@ -137,7 +138,7 @@ services:
 
   # 画面の開発サーバー（frontend/ の next dev）。API はサーバー側（Next.js）から呼ぶので、ブラウザーは API を直接呼ばない。
   frontend:
-    image: node:24-slim
+    image: node:24-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f
     container_name: shoporder-frontend
     # 表示用ラベル
     labels:

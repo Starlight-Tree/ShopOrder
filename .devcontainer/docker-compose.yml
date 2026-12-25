@@ -62,7 +62,7 @@ services:
   # バックエンドのテスト用の、使い捨ての Postgres 17。データは tmpfs（止めると消える）。認証は trust だが、test-net（internal）の外には出ない。
   # tmpfs は 1 GiB で頭打ち（コンテナのメモリに数えられる。テストの DB は固定の名前で作り直すので、数は増えない）。足りなければ、ここを上げる。
   test-db:
-    image: postgres:17
+    image: postgres:17@sha256:b8faeff7712663c2773a190181e1246e37e364b887611c04658c28b44e2408fe
     container_name: shoporder-test-db
     labels:
       local.ui.group: "Devcontainers"

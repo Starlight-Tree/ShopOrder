@@ -4,7 +4,7 @@
 # Debian 13 のパッケージで、ソケットもデーモンも含まない。接続先は DOCKER_HOST（./docker-compose.yml）のプロキシだけ。
 # Docker-outside-of-Docker の feature は使わない（ホストのソケットを dev にマウントするため）。
 # postgresql-client は、test-db（Postgres 17）を覗くための psql。
-FROM mcr.microsoft.com/devcontainers/base:trixie
+FROM mcr.microsoft.com/devcontainers/base:trixie@sha256:41ff7ce12ec45f2704f27a6e091831186ad922ec8112e6339425bfefdf5a70f9
 
 RUN export DEBIAN_FRONTEND=noninteractive \
     && apt-get update -y \

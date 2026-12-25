@@ -32,6 +32,10 @@
 
 dev はワークスペース全体を書き込み可で持つが、`.devcontainer/`・`.git/hooks/`・`.git/config`・`.claude/`（`handoff/` を除く）は `:ro` で重ねてある。dev の中のコードが、ホストで承認なしに動くファイル（`initializeCommand`、プロキシの許可リスト、git のフックと設定、Claude Code のフックと許可）を書き換えられないようにするため。これらの変更はホストで行う（コンテナの中では、`git config`・`git push -u`・Claude Code の「常に許可」の保存も失敗する）。**残る経路:** `scripts/`（`.claude/settings.json` が `scripts/verify.sh` を承認なしで許可している）と `.vscode/` は書き込める。コンテナの中で触れた範囲は、コミットの前に差分で確かめる。`.env`・`backups/`・`.git/sensitive-terms` も、コンテナから見える。
 
+## イメージの版
+
+Compose・Dockerfile・CI のイメージは、`タグ@sha256:…` で固定する（ダイジェストは、amd64・arm64 をまとめた索引のもの）。自動では上がらない。上げるときは、`docker buildx imagetools inspect <イメージ:タグ>` の `Digest` に書き換え、`scripts/check-versions.sh` とテストを流す。Postgres は 3 ファイルで同じ値にする（`check-versions.sh` が確かめる）。
+
 ## メニューの写真
 
 メニューの写真は、Git に置く生成済みの画像（`frontend/public/images/menu/<code>.jpg`）。写真がある品の code を `frontend/src/lib/shop/menu-images.ts` に足すと、メニューのカードに出る（無い品は写真なし）。生成は課金されるので承認制。手順・認証（Vertex AI の ADC）・確認の項目は [scripts/generate-images/README.md](../scripts/generate-images/README.md)。
