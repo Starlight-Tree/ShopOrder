@@ -57,6 +57,27 @@ func pyIntFromString(raw string) (*big.Int, bool) {
 	return n, true
 }
 
+// envIntRange は lo〜hi の整数の設定。整数でない・範囲外は設定ミス。
+func envIntRange(name, def string, lo, hi int64) int {
+	n, ok := pyIntFromString(envGet(name, def))
+	if !ok {
+		settingsFail("%s は整数にしてください", name)
+	}
+	if !n.IsInt64() || n.Int64() < lo || n.Int64() > hi {
+		settingsFail("%s は %d〜%d の整数にしてください", name, lo, hi)
+	}
+	return int(n.Int64())
+}
+
+// envOnOff は on / off の設定（on なら true）。
+func envOnOff(name, def string) bool {
+	v := envGet(name, def)
+	if v != "on" && v != "off" {
+		settingsFail("%s は on / off のどちらかにしてください", name)
+	}
+	return v == "on"
+}
+
 func databaseURL() string {
 	url := envGet("DATABASE_URL", "")
 	if url == "" {
@@ -94,25 +115,9 @@ func authMode() string {
 }
 
 // orderHoursCheck は、営業時間・定休日・ラストオーダー・販売時間帯を見るか。既定は on。
-func orderHoursCheck() bool {
-	v := envGet("ORDER_HOURS_CHECK", "on")
-	if v != "on" && v != "off" {
-		settingsFail("ORDER_HOURS_CHECK は on / off のどちらかにしてください")
-	}
-	return v == "on"
-}
+func orderHoursCheck() bool { return envOnOff("ORDER_HOURS_CHECK", "on") }
 
-func localUTCOffsetHours() int {
-	raw := envGet("LOCAL_UTC_OFFSET_HOURS", "9")
-	n, ok := pyIntFromString(raw)
-	if !ok {
-		settingsFail("LOCAL_UTC_OFFSET_HOURS は整数にしてください")
-	}
-	if !n.IsInt64() || n.Int64() < -12 || n.Int64() > 14 {
-		settingsFail("LOCAL_UTC_OFFSET_HOURS は -12〜14 の整数にしてください")
-	}
-	return int(n.Int64())
-}
+func localUTCOffsetHours() int { return envIntRange("LOCAL_UTC_OFFSET_HOURS", "9", -12, 14) }
 
 func dbPoolMax() int {
 	n, ok := pyIntFromString(envGet("DB_POOL_MAX", "10"))
@@ -175,24 +180,9 @@ func deliveryPinSecret() string {
 	return devPinSecret
 }
 
-func deliveryMockAutopilot() bool {
-	v := envGet("DELIVERY_MOCK_AUTOPILOT", "off")
-	if v != "on" && v != "off" {
-		settingsFail("DELIVERY_MOCK_AUTOPILOT は on / off のどちらかにしてください")
-	}
-	return v == "on"
-}
+func deliveryMockAutopilot() bool { return envOnOff("DELIVERY_MOCK_AUTOPILOT", "off") }
 
-func deliveryMockStepSeconds() int {
-	n, ok := pyIntFromString(envGet("DELIVERY_MOCK_STEP_SECONDS", "30"))
-	if !ok {
-		settingsFail("DELIVERY_MOCK_STEP_SECONDS は整数にしてください")
-	}
-	if !n.IsInt64() || n.Int64() < 0 || n.Int64() > 3600 {
-		settingsFail("DELIVERY_MOCK_STEP_SECONDS は 0〜3600 の整数にしてください")
-	}
-	return int(n.Int64())
-}
+func deliveryMockStepSeconds() int { return envIntRange("DELIVERY_MOCK_STEP_SECONDS", "30", 0, 3600) }
 
 func assignmentPolicy() string { return envGet("ASSIGNMENT_POLICY", "nearest") }
 
@@ -220,13 +210,4 @@ func analyticsPseudonymKey(allowDevDefault bool) []byte {
 }
 
 // chatRetentionDays は会話ログの保存期間（日）。1〜365 の整数。呼ぶたびに環境変数を読む。
-func chatRetentionDays() int {
-	n, ok := pyIntFromString(envGet("CHAT_RETENTION_DAYS", "30"))
-	if !ok {
-		settingsFail("CHAT_RETENTION_DAYS は整数にしてください")
-	}
-	if !n.IsInt64() || n.Int64() < 1 || n.Int64() > 365 {
-		settingsFail("CHAT_RETENTION_DAYS は 1〜365 の整数にしてください")
-	}
-	return int(n.Int64())
-}
+func chatRetentionDays() int { return envIntRange("CHAT_RETENTION_DAYS", "30", 1, 365) }
