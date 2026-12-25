@@ -15,11 +15,6 @@ export function parseQty(raw: unknown): number | null {
   return n >= 0 && n <= MAX_LINE_QTY ? n : null;
 }
 
-/** 注文の公開 ID（例: K7M2Q9XD）。URL のパスへ入れるので、記号を許さない */
-export function isValidPublicId(raw: unknown): raw is string {
-  return typeof raw === 'string' && /^[A-Za-z0-9]{4,32}$/.test(raw);
-}
-
 /** 冪等キー・提案の ID（8〜64 文字の英数字とハイフン） */
 export function isValidToken(raw: unknown): raw is string {
   return typeof raw === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(raw);

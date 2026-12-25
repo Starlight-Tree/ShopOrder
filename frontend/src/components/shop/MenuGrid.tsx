@@ -1,5 +1,6 @@
 import { formatLumi, seasonLabel, soldWindowLabel } from '../../lib/format';
-import { CATEGORIES, CATEGORY_LABEL, variantLabel, type Category } from '../../lib/shop/labels';
+import { CATEGORY_LABELS } from '../../lib/labels';
+import { CATEGORIES, variantLabel, type Category } from '../../lib/shop/labels';
 import type { FormAction } from '../../lib/shop/types';
 import { menuImageSrc } from '../../lib/shop/menu-images';
 import { filterMenu, storeNote, variantState } from '../../lib/shop/view';
@@ -83,7 +84,7 @@ export function MenuGrid({ items, store, category, addAction }: { items: MenuIte
       ) : null}
       {categories.map((c) => (
         <section key={c} aria-labelledby={`menu-${c}`}>
-          <h2 id={`menu-${c}`}>{CATEGORY_LABEL[c]}</h2>
+          <h2 id={`menu-${c}`}>{CATEGORY_LABELS[c]}</h2>
           <ul className="shop-cards">
             {shown
               .filter((i) => i.category === c)

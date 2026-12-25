@@ -5,7 +5,7 @@ import type { Address, Cart, CheckoutProposal, Fulfillment, Order, OrderSummary 
 import { apiRequest, type ApiResult } from '../server-api';
 import type { MenuItem, SlotList, Store, Zone } from '../types';
 import { dayOptions, parseDateParam, type DayOption } from './delivery-view';
-import { localDate } from './format';
+import { cartCount, localDate } from './format';
 import type { AddressInput } from './input';
 import type { ShopCtx } from './types';
 
@@ -170,5 +170,5 @@ export async function loadAddressesPage(ctx: ShopCtx): Promise<ApiResult<Address
 /** ヘッダーのカートの点数。読めなければ null（点数を出さない） */
 export async function loadCartCount(ctx: ShopCtx): Promise<number | null> {
   const cart = await getCartForRender(ctx);
-  return cart.ok ? cart.data.lines.reduce((sum, l) => sum + l.qty, 0) : null;
+  return cart.ok ? cartCount(cart.data) : null;
 }

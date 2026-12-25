@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { ManagerHeader } from '../../../src/components/manager/ManagerHeader';
 import { ApiUnavailable, DummyBanner } from '../../../src/components/manager/Notice';
-import { isAllStoreManager } from '../../../src/lib/manager/access';
+import { isAllStoreManager } from '../../../src/lib/staff/access';
 import { MGMSG } from '../../../src/lib/manager/messages';
 import { getSession } from '../../../src/lib/manager/session';
 import { storeLabel } from '../../../src/lib/staff/orders';

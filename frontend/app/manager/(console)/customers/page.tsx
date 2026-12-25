@@ -1,7 +1,7 @@
 import { CustomersPanel } from '../../../../src/components/manager/CustomersPanel';
 import { blockedView, failureView } from '../../../../src/components/manager/Gate';
 import { Notice } from '../../../../src/components/manager/Notice';
-import { isAllStoreManager } from '../../../../src/lib/manager/access';
+import { isAllStoreManager } from '../../../../src/lib/staff/access';
 import { getManagerContext, type Raw } from '../../../../src/lib/manager/context';
 import { loadCustomers } from '../../../../src/lib/manager/loaders';
 import { MGMSG } from '../../../../src/lib/manager/messages';

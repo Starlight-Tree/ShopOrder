@@ -3,7 +3,6 @@
 import type { ApiErrorBody } from '../contract';
 import { attemptsLeftText } from './courier';
 import type { CourierAction, DeliveryOutcome } from './delivery-types';
-import type { Loaded } from './loaders';
 import { MSG } from './messages';
 
 export const COURIER_MSG = {
@@ -50,12 +49,6 @@ export function withPickupNo(pickupNo: unknown, text: string): string {
 /** 操作が通ったときの文。受け取り番号が読めなければ、番号なし */
 export function courierSuccessMessage(pickupNo: number | null, action: CourierAction): string {
   return withPickupNo(pickupNo, SUCCESS_BY_ACTION[action]);
-}
-
-/** 一覧の取得に失敗したときの文（ok・unauthorized 以外）。API の文面は出さない */
-export function courierLoadErrorMessage(loaded: Exclude<Loaded<unknown>, { state: 'ok' } | { state: 'unauthorized' }>): string {
-  if (loaded.state === 'forbidden') return MSG.forbidden;
-  return loaded.unreachable ? MSG.unreachable : MSG.generic;
 }
 
 type Failure = Extract<DeliveryOutcome, { ok: false }>;

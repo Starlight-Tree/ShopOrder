@@ -1,9 +1,10 @@
 import { redirect } from 'next/navigation';
 import { DispatchBoard } from '../../../../src/components/staff/dispatch/DispatchBoard';
 import { ApiUnavailable } from '../../../../src/components/staff/Notices';
+import { isAllStoreManager } from '../../../../src/lib/staff/access';
 import { loadDispatchBoard, loadZones } from '../../../../src/lib/staff/dispatch-loaders';
 import { parseOffsetHours } from '../../../../src/lib/staff/dispatch';
-import { MSG } from '../../../../src/lib/staff/messages';
+import { loadErrorMessage } from '../../../../src/lib/staff/messages';
 import { parseStoreParam } from '../../../../src/lib/staff/orders';
 import { getStores, requireStaff } from '../../../../src/lib/staff/session';
 import { assignAction, cancelDeliveryAction, mockAdvanceAction, redeliverAction, suspensionAction } from './actions';
@@ -21,7 +22,7 @@ export default async function DispatchPage({ searchParams }: Props) {
   if (staff.role === 'courier') redirect('/staff/courier');
 
   // 店の選択は、全店の店長だけ（店に属するスタッフ・店長は、API が自店に絞る）
-  const allStores = staff.role === 'manager' && staff.store_id === null;
+  const allStores = isAllStoreManager(staff);
   const selectedStoreId = allStores ? parseStoreParam((await searchParams).store) : null;
   const zoneStoreId = staff.store_id ?? selectedStoreId;
   const [stores, board, zones] = await Promise.all([
@@ -36,7 +37,7 @@ export default async function DispatchPage({ searchParams }: Props) {
       <h1>配車ボード</h1>
       <DispatchBoard
         board={board.state === 'ok' ? board.data : null}
-        errorMessage={board.state === 'forbidden' ? MSG.forbidden : board.state === 'error' && board.unreachable ? MSG.unreachable : MSG.generic}
+        errorMessage={loadErrorMessage(board)}
         zones={zones}
         now={new Date().toISOString()}
         utcOffsetHours={parseOffsetHours(process.env.LOCAL_UTC_OFFSET_HOURS)}

@@ -1,6 +1,7 @@
 // 画面に出す固定の文と、API の失敗（status・code）から文を選ぶ関数。
 // ログインの失敗は、理由を分けない（401 と 429 だけ区別する）。例外の文面・API のアドレスは出さない。
 import type { ApiErrorBody } from '../contract';
+import type { Loaded } from './loaders';
 import type { FailureKind } from './types';
 
 export const MSG = {
@@ -22,6 +23,12 @@ export function loginErrorMessage(status: number): string {
   if (status === 401) return MSG.loginInvalid;
   if (status === 429) return MSG.loginTooMany;
   return MSG.loginFailed;
+}
+
+/** 取得に失敗したときの文（権限なし・接続できない・その他）。API の文面は出さない */
+export function loadErrorMessage(loaded: Loaded<unknown>): string {
+  if (loaded.state === 'forbidden') return MSG.forbidden;
+  return loaded.state === 'error' && loaded.unreachable ? MSG.unreachable : MSG.generic;
 }
 
 /** API の message は固定の日本語の短い文（docs/api.md）。そうでないもの（長い・空）は使わない */

@@ -3,7 +3,7 @@
 import { apiRequest } from '../server-api';
 import type { Courier, DispatchBoardData, DispatchOrder, DispatchSuggestion, FailureReason, StaffDelivery, Zone } from './delivery-types';
 import { DISPATCH_STATUSES } from './dispatch';
-import type { Loaded, StaffApi } from './loaders';
+import { toLoaded, type Loaded, type StaffApi } from './loaders';
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 
@@ -95,13 +95,9 @@ function isZone(v: unknown): v is Zone {
 export async function loadDispatchBoard(token: string, opts: { storeId: number | null }, api: StaffApi = apiRequest): Promise<Loaded<DispatchBoardData>> {
   const q = [`status=${DISPATCH_STATUSES.join(',')}`];
   if (opts.storeId !== null) q.push(`store_id=${opts.storeId}`);
-  const res = await api<unknown>(`/api/staff/deliveries?${q.join('&')}`, { staffToken: token });
-  if (!res.ok) {
-    if (res.status === 401) return { state: 'unauthorized' };
-    if (res.status === 403) return { state: 'forbidden' };
-    return { state: 'error', unreachable: res.status === 0 };
-  }
-  const data = res.data;
+  const loaded = toLoaded(await api<unknown>(`/api/staff/deliveries?${q.join('&')}`, { staffToken: token }));
+  if (loaded.state !== 'ok') return loaded;
+  const { data } = loaded;
   if (!isObject(data) || !Array.isArray(data.orders) || !Array.isArray(data.couriers)) return { state: 'error', unreachable: false };
   return {
     state: 'ok',

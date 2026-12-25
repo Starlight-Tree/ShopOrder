@@ -1,9 +1,10 @@
 // 分析画面の page が最初に呼ぶ。ログイン（Cookie）を確かめ、店の選択（全店の店長だけ）を決める。
 import type { Staff } from '../contract';
+import { isAllStoreManager } from '../staff/access';
 import { parseStoreParam } from '../staff/orders';
 import { getStores } from '../staff/session';
 import type { Store } from '../types';
-import { canViewAnalytics, isAllStoreManager, storeOption } from './access';
+import { canViewAnalytics, storeOption } from './access';
 import { requireManagerSession } from './session';
 
 export type Raw = Record<string, string | string[] | undefined>;

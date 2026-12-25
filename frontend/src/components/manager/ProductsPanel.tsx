@@ -1,5 +1,6 @@
 'use client';
-import { abcCount, ABC_LABELS, CATEGORY_LABELS, count, lumi, pct, productBars } from '../../lib/manager/series';
+import { CATEGORY_LABELS } from '../../lib/labels';
+import { abcCount, ABC_LABELS, count, lumi, pct, productBars } from '../../lib/manager/series';
 import type { Products } from '../../lib/manager/types';
 import { ChartCard } from './ChartCard';
 import { HorizontalBars } from './LazyCharts';

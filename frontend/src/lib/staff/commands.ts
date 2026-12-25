@@ -1,6 +1,7 @@
 // スタッフの書き込み（ログイン・状態の遷移・在庫の操作）。Server Action から呼ぶ。Cookie・redirect はここで扱わない（action 側）。
 // Server Action の引数はクライアントから来る（信用しない）ので、形をここで確かめてから API へ送る。API も毎回、権限を確かめる。
 import type { Staff, StaffAction, StockRow } from '../contract';
+import { isValidPublicId } from '../public-id';
 import { apiRequest } from '../server-api';
 import type { StaffApi } from './loaders';
 import { failureFrom, loginErrorMessage, MSG } from './messages';
@@ -9,7 +10,6 @@ import type { StockOp, StockOutcome, TransitionInput, TransitionResult } from '.
 const REASON_MAX = 100;
 const EMAIL_MAX = 254;
 const PASSWORD_MAX = 256;
-const PUBLIC_ID_RE = /^[A-Za-z0-9]{4,32}$/;
 const ACTIONS: readonly StaffAction[] = ['accept', 'start', 'ready', 'complete', 'cancel'];
 
 // ---- ログイン ----
@@ -49,7 +49,7 @@ export function normalizeReason(value: unknown): string | null {
 
 export async function performTransition(token: string, input: TransitionInput, api: StaffApi = apiRequest): Promise<TransitionResult> {
   const { publicId, action } = input ?? {};
-  if (typeof publicId !== 'string' || !PUBLIC_ID_RE.test(publicId) || !ACTIONS.includes(action)) {
+  if (!isValidPublicId(publicId) || !ACTIONS.includes(action)) {
     return { ok: false, kind: 'invalid', message: MSG.generic };
   }
   const body: { action: StaffAction; reason?: string } = { action };

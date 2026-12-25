@@ -1,5 +1,6 @@
 // 調理ボードの、画面に依らない部分: 列への振り分け・経過時間・ボタン・表示用の文。
 import type { OrderItem, StaffAction, StaffOrder, StaffRole } from '../contract';
+import { TEMPERATURE_LABELS } from '../labels';
 import type { Store } from '../types';
 
 /** 調理ボードに出す状態（左から右の順）。API には、この順のまま status で渡す */
@@ -68,8 +69,6 @@ export function actionButtons(allowed: readonly string[]): ActionButton[] {
     variant: action === 'cancel' ? 'danger' : 'primary',
   }));
 }
-
-const TEMPERATURE_LABELS: Record<string, string> = { hot: 'ホット', ice: 'アイス' };
 
 /** 「M・ホット」のような、サイズと温度（フードなどの '-' は出さない） */
 export function itemSpec(item: Pick<OrderItem, 'size' | 'temperature'>): string {

@@ -2,8 +2,9 @@
 // 'use server' の薄い入口は app/shop-actions/。ここは fetch を差し替えて試せる。
 import type { Cart, Fulfillment } from '../contract';
 import { MAX_LINE_QTY } from './constants';
+import { isValidPublicId } from '../public-id';
 import { describeError } from './errors';
-import { isValidPublicId, isValidToken, type AddressInput, type Simulate } from './input';
+import { isValidToken, type AddressInput, type Simulate } from './input';
 import { deleteAddress, getCart, postAddress, postCancel, postOrder, postPay, putCart, putCartItem, type CartSelection } from './queries';
 import type { ActionState, ShopCtx } from './types';
 

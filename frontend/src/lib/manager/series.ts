@@ -12,9 +12,9 @@ import type {
   SegmentCell,
   StockItem,
 } from './types';
+import { WEEKDAYS } from '../labels';
 import { COMPARISON_REASONS } from './messages';
 
-export const WEEKDAYS = ['月', '火', '水', '木', '金', '土', '日'] as const;
 export const DASH = '—';
 
 /** 金額（ルミ）。null は「—」（休業・未集計・計算できない） */
@@ -111,7 +111,6 @@ export function comparisonText(c: Comparison): { ok: boolean; text: string } {
 // ---- 商品別 ----
 
 export const ABC_LABELS: Record<AbcClass, string> = { A: 'A（売上の 80% まで）', B: 'B（95% まで）', C: 'C（残り）' };
-export const CATEGORY_LABELS = { drink: 'ドリンク', food: 'フード', beans: '豆' } as const;
 
 /** A / B / C の品数 */
 export function abcCount(items: readonly Pick<ProductItem, 'abc'>[]): Record<AbcClass, number> {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { failureFrom, loginErrorMessage, MSG, transitionSuccessMessage } from './messages';
+import { failureFrom, loadErrorMessage, loginErrorMessage, MSG, transitionSuccessMessage } from './messages';
 
 describe('loginErrorMessage', () => {
   it('401 と 429 を区別し、理由は分けない', () => {
@@ -44,5 +44,13 @@ describe('transitionSuccessMessage', () => {
     expect(transitionSuccessMessage(12, 'ready')).toBe('受け取り番号 12 を準備完了にしました');
     expect(transitionSuccessMessage(12, 'complete')).toBe('受け取り番号 12 を渡し済みにしました');
     expect(transitionSuccessMessage(12, 'cancel')).toBe('受け取り番号 12 を取り消しました');
+  });
+});
+
+describe('loadErrorMessage: 一覧が取れなかったときの文', () => {
+  it('権限なし・接続できない・その他を、固定の文で分ける', () => {
+    expect(loadErrorMessage({ state: 'forbidden' })).toBe(MSG.forbidden);
+    expect(loadErrorMessage({ state: 'error', unreachable: true })).toBe(MSG.unreachable);
+    expect(loadErrorMessage({ state: 'error', unreachable: false })).toBe(MSG.generic);
   });
 });

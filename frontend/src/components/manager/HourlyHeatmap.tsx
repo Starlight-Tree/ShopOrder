@@ -1,5 +1,6 @@
 'use client';
-import { buildHeatmap, count, HEAT_LEVELS, WEEKDAYS } from '../../lib/manager/series';
+import { WEEKDAYS } from '../../lib/labels';
+import { buildHeatmap, count, HEAT_LEVELS } from '../../lib/manager/series';
 import type { Hourly } from '../../lib/manager/types';
 import { ChartCard } from './ChartCard';
 

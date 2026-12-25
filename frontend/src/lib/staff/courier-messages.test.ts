@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COURIER_MSG, courierFailureFrom, courierLoadErrorMessage, courierStatusLabel, courierSuccessMessage, withPickupNo } from './courier-messages';
+import { COURIER_MSG, courierFailureFrom, courierStatusLabel, courierSuccessMessage, withPickupNo } from './courier-messages';
 import { MSG } from './messages';
 
 const err = (code: string, extra: Record<string, unknown> = {}) => ({ code, message: 'サーバーの文面', ...extra });
@@ -99,13 +99,5 @@ describe('withPickupNo: どの配達の結果かを前置きする', () => {
     expect(withPickupNo(12, '暗証コードが違います')).toBe('受け取り番号 12: 暗証コードが違います');
     expect(withPickupNo(0, '文')).toBe('受け取り番号 0: 文');
     for (const bad of [null, undefined, '12', 1.5, Number.NaN, {}]) expect(withPickupNo(bad, '文')).toBe('文');
-  });
-});
-
-describe('courierLoadErrorMessage: 一覧が取れなかったときの文', () => {
-  it('権限なし・接続できない・その他を、固定の文で分ける', () => {
-    expect(courierLoadErrorMessage({ state: 'forbidden' })).toBe(MSG.forbidden);
-    expect(courierLoadErrorMessage({ state: 'error', unreachable: true })).toBe(MSG.unreachable);
-    expect(courierLoadErrorMessage({ state: 'error', unreachable: false })).toBe(MSG.generic);
   });
 });

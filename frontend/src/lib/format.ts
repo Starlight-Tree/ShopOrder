@@ -1,6 +1,5 @@
+import { WEEKDAYS } from './labels';
 import type { MenuItem, Variant } from './types';
-
-const WEEKDAYS = ['月', '火', '水', '木', '金', '土', '日'];
 
 /** 金額（ルミ。整数）。例: 1800 → "1,800 ルミ" */
 export function formatLumi(amount: number): string {

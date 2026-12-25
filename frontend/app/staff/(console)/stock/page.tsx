@@ -3,8 +3,9 @@ import { ApiUnavailable, Notice } from '../../../../src/components/staff/Notices
 import { StockForms } from '../../../../src/components/staff/StockForms';
 import { StockTable } from '../../../../src/components/staff/StockTable';
 import { StoreSelect } from '../../../../src/components/staff/StoreSelect';
+import { isAllStoreManager } from '../../../../src/lib/staff/access';
 import { loadStock } from '../../../../src/lib/staff/loaders';
-import { MSG } from '../../../../src/lib/staff/messages';
+import { loadErrorMessage } from '../../../../src/lib/staff/messages';
 import { parseStoreParam } from '../../../../src/lib/staff/orders';
 import { getStores, requireStaff } from '../../../../src/lib/staff/session';
 import { adjustStockAction, receiveStockAction, wasteStockAction } from '../actions';
@@ -28,7 +29,7 @@ export default async function StockPage({ searchParams }: Props) {
   }
 
   // 全店の店長は、店を 1 つ選んで見る（在庫の操作の API は、店を指定する項目が契約に無いので、操作は店に属するアカウントだけ）
-  const allStores = staff.role === 'manager' && staff.store_id === null;
+  const allStores = isAllStoreManager(staff);
   const selectedStoreId = allStores ? parseStoreParam((await searchParams).store) : null;
   const stores = allStores ? await getStores() : null;
 
@@ -57,7 +58,7 @@ export default async function StockPage({ searchParams }: Props) {
       <>
         {header}
         <Notice title="在庫を読み込めませんでした">
-          <p>{stock.state === 'forbidden' ? MSG.forbidden : stock.unreachable ? MSG.unreachable : MSG.generic}</p>
+          <p>{loadErrorMessage(stock)}</p>
         </Notice>
       </>
     );

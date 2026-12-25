@@ -1,5 +1,6 @@
 // 配車ボードの、画面に依らない部分: 列への振り分け・時刻の文・配達員の選択肢・ラベル。
 import { formatLumi } from '../format';
+import { parseUtcOffset } from '../utc-offset';
 import type { Courier, DispatchOrder, DispatchSuggestion, FailureReason, SlotRef, StaffDelivery, Zone } from './delivery-types';
 
 /** 配車ボードに出す注文の状態（API の `status` の既定と同じ） */
@@ -35,11 +36,9 @@ export function groupDispatch(orders: readonly DispatchOrder[]): Record<Dispatch
 
 export const DEFAULT_UTC_OFFSET_HOURS = 9;
 
-/** 環境変数 LOCAL_UTC_OFFSET_HOURS（API と同じ名前）の値 → 整数の時差。先頭の + は受ける（API の int() と同じ）。読めない・範囲外（-12〜14 の外）は既定の 9 */
+/** 環境変数 LOCAL_UTC_OFFSET_HOURS の値 → 整数の時差（parseUtcOffset）。読めない・範囲外は既定の 9 */
 export function parseOffsetHours(raw: string | null | undefined): number {
-  if (raw === null || raw === undefined || !/^[+-]?\d{1,2}$/.test(raw.trim())) return DEFAULT_UTC_OFFSET_HOURS;
-  const n = Number(raw.trim());
-  return n >= -12 && n <= 14 ? n : DEFAULT_UTC_OFFSET_HOURS;
+  return parseUtcOffset(raw) ?? DEFAULT_UTC_OFFSET_HOURS;
 }
 
 function local(iso: string, offsetHours: number): Date | null {

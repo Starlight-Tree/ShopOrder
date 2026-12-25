@@ -1,10 +1,9 @@
 import { redirect } from 'next/navigation';
 import { CourierBoard } from '../../../src/components/courier/CourierBoard';
-import { courierLoadErrorMessage } from '../../../src/lib/staff/courier-messages';
 import { loadCourierDeliveries } from '../../../src/lib/staff/courier-loaders';
 import type { CourierDelivery } from '../../../src/lib/staff/delivery-types';
 import { parseOffsetHours } from '../../../src/lib/staff/dispatch';
-import { MSG } from '../../../src/lib/staff/messages';
+import { loadErrorMessage, MSG } from '../../../src/lib/staff/messages';
 import { requireStaff } from '../../../src/lib/staff/session';
 import { courierAction } from './actions';
 
@@ -22,7 +21,7 @@ export default async function CourierPage() {
     const loaded = await loadCourierDeliveries(auth.token);
     if (loaded.state === 'unauthorized') redirect('/staff/expired');
     if (loaded.state === 'ok') deliveries = loaded.data;
-    else errorMessage = courierLoadErrorMessage(loaded);
+    else errorMessage = loadErrorMessage(loaded);
   }
 
   return (

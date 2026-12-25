@@ -1,17 +1,10 @@
 // サーバー側の取得（分析 API）。fetch は server-api の apiRequest を通す（テストでは api を差し替える）。
 // 失敗は例外にせず、画面が分けて扱える形（認証切れ・権限なし・その他）で返す。トークンはクライアントへ渡さない。
-import { apiRequest, type ApiResult } from '../server-api';
-import type { Loaded, StaffApi } from '../staff/loaders';
+import { apiRequest } from '../server-api';
+import { toLoaded, type Loaded, type StaffApi } from '../staff/loaders';
 import type { Customers, Grain, Hourly, Overview, Products, SalesSeries, Stock } from './types';
 
 export type { Loaded };
-
-function toLoaded<T>(res: ApiResult<T>): Loaded<T> {
-  if (res.ok) return { state: 'ok', data: res.data };
-  if (res.status === 401) return { state: 'unauthorized' };
-  if (res.status === 403) return { state: 'forbidden' };
-  return { state: 'error', unreachable: res.status === 0 };
-}
 
 function path(base: string, params: Record<string, string | number | null | undefined>): string {
   const q = Object.entries(params)

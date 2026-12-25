@@ -5,7 +5,7 @@ import { LoadError } from '../../../../src/components/shop/LoadError';
 import { OrderView } from '../../../../src/components/shop/OrderView';
 import { devToolsEnabled } from '../../../../src/lib/shop/dev-user';
 import { noticeText } from '../../../../src/lib/shop/errors';
-import { isValidPublicId } from '../../../../src/lib/shop/input';
+import { isValidPublicId } from '../../../../src/lib/public-id';
 import { getOrder } from '../../../../src/lib/shop/queries';
 import { getShopCtx } from '../../../../src/lib/shop/session';
 import { cancelOrderAction, payOrderAction } from '../../../shop-actions/orders';

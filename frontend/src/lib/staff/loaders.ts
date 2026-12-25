@@ -14,7 +14,8 @@ export type Loaded<T> =
   | { state: 'forbidden' }
   | { state: 'error'; unreachable: boolean };
 
-function toLoaded<T>(res: ApiResult<T>): Loaded<T> {
+/** API の結果 → 画面が分けて扱える形（スタッフ・配達員・店長の取得で共通） */
+export function toLoaded<T>(res: ApiResult<T>): Loaded<T> {
   if (res.ok) return { state: 'ok', data: res.data };
   if (res.status === 401) return { state: 'unauthorized' };
   if (res.status === 403) return { state: 'forbidden' };

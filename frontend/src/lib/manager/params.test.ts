@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { canViewAnalytics, isAllStoreManager, storeOption } from './access';
+import { isAllStoreManager } from '../staff/access';
+import { canViewAnalytics, storeOption } from './access';
 import { parseCount, parseDays, parseGrain } from './params';
 
 describe('検索条件の読み取り', () => {

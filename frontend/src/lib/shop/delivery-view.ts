@@ -1,6 +1,7 @@
 // 宅配の画面の判断（純粋な関数）。日付の選択肢・時間枠の表示・住所を選べるか・送料の案内・暗証コードを出してよいか。
 import type { CartDelivery } from '../contract';
 import { formatLumi } from '../format';
+import { WEEKDAYS } from '../labels';
 import type { Slot, SlotRef, Zone } from '../types';
 import { DELIVERY_DAYS_AHEAD } from './constants';
 import { formatClock, formatMonthDay, SHOP_TIME_ZONE } from './format';
@@ -8,8 +9,6 @@ import { formatClock, formatMonthDay, SHOP_TIME_ZONE } from './format';
 // ---- 日付 ----
 
 export type DayOption = { date: string; label: string };
-
-const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
 
 /** その時刻の、店の時間帯での日付 "2026-11-21" */
 export function todayIn(nowMs: number, timeZone: string = SHOP_TIME_ZONE): string {
@@ -26,7 +25,7 @@ export function dayOptions(nowMs: number, timeZone: string = SHOP_TIME_ZONE, day
   const [y, m, d] = todayIn(nowMs, timeZone).split('-').map(Number) as [number, number, number];
   return Array.from({ length: daysAhead + 1 }, (_, i) => {
     const day = new Date(Date.UTC(y, m - 1, d + i));
-    const md = `${day.getUTCMonth() + 1}/${day.getUTCDate()}（${WEEKDAYS[day.getUTCDay()]}）`;
+    const md = `${day.getUTCMonth() + 1}/${day.getUTCDate()}（${WEEKDAYS[(day.getUTCDay() + 6) % 7]}）`;
     return { date: day.toISOString().slice(0, 10), label: i === 0 ? `今日 ${md}` : i === 1 ? `明日 ${md}` : md };
   });
 }

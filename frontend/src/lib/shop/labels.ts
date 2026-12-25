@@ -1,11 +1,10 @@
 // 画面に出す固定の日本語（区分・理由・変種）。API の応答の文言は信用せず、code から選ぶ。
+import { TEMPERATURE_LABELS } from '../labels';
 import type { ClosedReason, MenuItem, UnavailableReason, Variant } from '../types';
 
 export type Category = MenuItem['category'];
 
 export const CATEGORIES: readonly Category[] = ['drink', 'food', 'beans'];
-
-export const CATEGORY_LABEL: Record<Category, string> = { drink: 'ドリンク', food: 'フード', beans: '豆' };
 
 /** クエリ ?category= の値。未指定・不正は null（すべて） */
 export function parseCategory(raw: string | string[] | undefined): Category | null {
@@ -37,12 +36,10 @@ export function unavailableReasonText(reason: string | null | undefined): string
   return (reason && (UNAVAILABLE_REASON_LABEL as Record<string, string>)[reason]) || '今は注文できません';
 }
 
-const TEMPERATURE_LABEL: Record<string, string> = { hot: 'ホット', ice: 'アイス' };
-
 /** サイズ・温度の表示。"-" は「無い」の意味。両方無ければ「通常」 */
 export function variantLabel(v: Pick<Variant, 'size' | 'temperature'>): string {
   const parts: string[] = [];
   if (v.size && v.size !== '-') parts.push(`${v.size} サイズ`);
-  if (v.temperature && v.temperature !== '-') parts.push(TEMPERATURE_LABEL[v.temperature] ?? v.temperature);
+  if (v.temperature && v.temperature !== '-') parts.push(TEMPERATURE_LABELS[v.temperature] ?? v.temperature);
   return parts.length > 0 ? parts.join('・') : '通常';
 }
