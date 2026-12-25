@@ -5,13 +5,13 @@ Go（`backend/`。標準ライブラリ + pgx。2026-11 に Python から置き�
 入口は [README.md](README.md)。要件は [docs/requirements.md](docs/requirements.md)、全体設計は [docs/architecture.md](docs/architecture.md)、段階は [docs/roadmap.md](docs/roadmap.md)。**世界観・店・メニュー・価格・宅配の設定の正本は [docs/world.md](docs/world.md)。** 文書ごとの正本の表は [docs/CLAUDE.md](docs/CLAUDE.md)。
 領域ごとの規約は各 `CLAUDE.md`（まだ無い領域は、このファイルが正）、パス別の規則は `.claude/rules/`、読み取り専用の調査・レビュー担当は `.claude/agents/`。
 
-## 状態（2026-11-21 23 時時点。見たもの: `git log`・`backend/app/migrations/`・`frontend/app/`・各文書の「状態」）
+## 状態（2026-11-21 23 時時点。マイグレーションと E2E の行だけ 2026-12-25 に更新。見たもの: `git log`・`backend/migrations/`・`frontend/app/`・各文書の「状態」）
 
-P0・P1 は済み。**P2（宅配）・P3（チャット）・P4（分析）は、バックエンドと評価まで `main` に取り込み済み**（マイグレーション 0001〜0008。0005 宅配・0006 分析・0007 チャット・0008 名前の整理）。画面は、顧客の注文（`/`。店頭受け取りと宅配。宅配は住所・時間枠・受け取り PIN・進み具合）、店のスタッフ（`/staff`。調理ボード・在庫・配車 `/staff/dispatch`・配達員 `/staff/courier`）、店長の分析（`/manager`。店頭受け取りの分）まで。宅配の画面は、`main` に統合済み（2026-11-21。単体テストと `scripts/verify.sh frontend lint` は合格。ブラウザーでの役割別の確認は、最後の修正の前に実施）。段階ごとの状態と残りの正本は [docs/roadmap.md](docs/roadmap.md)。
+P0・P1 は済み。**P2（宅配）・P3（チャット）・P4（分析）は、バックエンドと評価まで `main` に取り込み済み**（マイグレーション 0001〜0012。0005 宅配・0006 分析・0007 チャット・0008 名前の整理・0009 許可証の行の控え・0010 ログインの接続元・0011 冪等キーの索引・0012 アプリ用の DB ロール）。画面は、顧客の注文（`/`。店頭受け取りと宅配。宅配は住所・時間枠・受け取り PIN・進み具合）、店のスタッフ（`/staff`。調理ボード・在庫・配車 `/staff/dispatch`・配達員 `/staff/courier`）、店長の分析（`/manager`。店頭受け取りの分）まで。宅配の画面は、`main` に統合済み（2026-11-21。単体テストと `scripts/verify.sh frontend lint` は合格。ブラウザーでの役割別の確認は、最後の修正の前に実施）。段階ごとの状態と残りの正本は [docs/roadmap.md](docs/roadmap.md)。
 
 - **画面が未着手:** チャット（模擬モデルのみ。評価は `backend/eval_test.go`）、宅配の分析。
 - **未着手:** P5 の通知・連絡スレッド・個別の顧客の画面（顧客の集計〔RFM・コホート〕は P4 に入っている）。P6（実 LLM・実決済・公開先）は見送り。
-- **環境:** 開発は開発コンテナ（`.devcontainer/`。手順は [docs/development.md](docs/development.md)）。Git のリモートは GitHub の `Starlight-Tree/ShopOrder`（公開。`main` のみ）。E2E（Playwright）は `frontend/e2e/` に導入済み（2026-11-22。店頭受け取りと宅配の通し、店長の分析。`scripts/verify.sh` には未収録。CI の `e2e` ジョブで流れる）。ブラウザーでの目視は一部が未実施（[docs/analytics.md](docs/analytics.md) の「未確認」）。
+- **環境:** 開発は開発コンテナ（`.devcontainer/`。手順は [docs/development.md](docs/development.md)）。Git のリモートは GitHub の `Starlight-Tree/ShopOrder`（公開。`main` のみ）。E2E（Playwright）は `frontend/e2e/` に導入済み（2026-11-22。店頭受け取りと宅配の通し、店長の分析。`scripts/verify.sh e2e` と CI の `e2e` ジョブで流れる）。ブラウザーでの目視は一部が未実施（[docs/analytics.md](docs/analytics.md) の「未確認」）。
 
 ## よく使うコマンド
 
@@ -21,8 +21,8 @@ P0・P1 は済み。**P2（宅配）・P3（チャット）・P4（分析）は�
 | 初めての環境（空の DB） | `docker compose up -d db` → `docker compose run --rm migrate` → `docker compose run --rm seed` → `docker compose up -d --build` |
 | バックエンドのテスト | `cd backend && TEST_DATABASE_URL=<使い捨ての Postgres の URL> go test -race -count=1 ./...`（Go 1.26 以上）。**`TEST_DATABASE_URL` が無いと DB のテストがスキップされる**。チャットの評価・旧 Python の応答の再生を含む。道具は `docker compose run --rm migrate\|seed`、分析の集計は `api analytics-build` |
 | フロントエンドの検査 | `cd frontend && npm ci && npm test && npm run build && npm run typecheck`（`typecheck` は `build` の後） |
-| E2E（実ブラウザー） | 開発コンテナで `cd frontend && npm run test:e2e`。使い捨ての `test-db` に専用の DB を作り直して、API（8401）と画面（3401）を立てる。コンテナの作成後に、1 回 `npx playwright install chromium`（詳細は [docs/development.md](docs/development.md)） |
-| 検査（まとめて） | `scripts/verify.sh [backend\|frontend\|lint\|all]`。CI に近い検査で、同じではない（違いはスクリプト冒頭）。流せない段は「未実行」に出る |
+| E2E（実ブラウザー） | 開発コンテナで `cd frontend && npm run test:e2e`。使い捨ての `test-db` に専用の DB を作り直して、API（8401）と画面（3401）を立てる。Chromium は、コンテナの作成時に `.devcontainer/install-playwright.sh` が取得する（詳細は [docs/development.md](docs/development.md)） |
+| 検査（まとめて） | `scripts/verify.sh [backend\|frontend\|e2e\|lint\|all]`。CI に近い検査で、同じではない（違いはスクリプト冒頭）。流せない段は「未実行」に出る |
 | 版の整合 | `scripts/check-versions.sh`（Go・Node 24 が、各ファイルで揃っているか） |
 | 登録語の検査 | `scripts/check-sensitive-terms.sh [A..B]`（語は Git の管理外の `.git/sensitive-terms`。表示しない） |
 
