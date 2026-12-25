@@ -20,8 +20,8 @@
 | 番号 | 題 | 状態 |
 |---|---|---|
 | [0001](0001-world-and-currency.md) | 世界観は既存の資料を正とし、通貨はルミにする | 決定 |
-| [0002](0002-stack-based-on-jobnavi.md) | スタックは JobNavi を土台にし、チャットの部品だけ DocuNavi から写す | 決定 |
-| [0003](0003-chat-never-confirms-orders.md) | AI は注文を確定せず、確定は画面の確定ボタンだけにする | 決定 |
-| [0004](0004-inventory-ledger-and-reservation.md) | 在庫は台帳 + 残高で持ち、確保は注文の確定時に条件付き UPDATE で行う | 決定 |
-| [0005](0005-mock-first-providers.md) | 決済・配達・通知・LLM は模擬を既定にし、差し替え口を残す | 決定 |
+| [0002](0002-stack-based-on-jobnavi.md) | スタックは JobNavi を土台にし、チャットの部品だけ DocuNavi から写す | 決定（API は 2026-11-26 に Go へ置き換えた。チャットは LangGraph を使わない） |
+| [0003](0003-chat-never-confirms-orders.md) | AI は注文を確定せず、確定は画面の確定ボタンだけにする | 決定（出力ガードは実装済み） |
+| [0004](0004-inventory-ledger-and-reservation.md) | 在庫は台帳 + 残高で持ち、確保は注文の確定時に条件付き UPDATE で行う | 決定（ロットと FEFO は未実装） |
+| [0005](0005-mock-first-providers.md) | 決済・配達・通知・LLM は模擬を既定にし、差し替え口を残す | 決定（模擬の配達は、既定では時間で進まない。冪等キーは注文の確定だけ） |
 | [0006](0006-bigquery-export-target.md) | BigQuery を分析の読み取り専用の出力先に加え、Go の並行処理で週・月の集計を作って載せる | 提案 |

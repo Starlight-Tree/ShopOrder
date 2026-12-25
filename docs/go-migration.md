@@ -10,7 +10,7 @@ ShopOrder の API（FastAPI + psycopg3）を Go に置き換えた記録。Go �
 | マイグレーション実行器・ダミーデータ（`seed`・履歴つき）・worker・分析の集計（`analytics-build`）・E2E 用の API（`e2e-server`） | **Go**（同じバイナリ `api` のサブコマンド） |
 | チャットの評価（`evals/`） | **Go のテスト**に写した（`backend/eval_test.go`。Python の `app` を直接 import していたため） |
 | 画面（Next.js）、画像生成の道具（`scripts/generate-images/`） | そのまま |
-| DB（スキーマ・マイグレーション 0001〜0008）、HTTP の経路・応答の形（項目の順・数値の表記・エラーの文・422・405・CORS）、SSE の形 | **変えない**（画面は一行も変えていない。`frontend/playwright.config.ts` の API の起動コマンドと、コメントだけ変えた） |
+| DB（スキーマ・マイグレーション 0001〜0008。0009〜0012 は、置き換えのあとの 2026-12-25 に足した）、HTTP の経路・応答の形（項目の順・数値の表記・エラーの文・422・405・CORS）、SSE の形 | **変えない**（画面は一行も変えていない。`frontend/playwright.config.ts` の API の起動コマンドと、コメントだけ変えた） |
 
 ## 構成（`backend/`。1 つの `package main`）
 
@@ -91,4 +91,4 @@ ShopOrder の API（FastAPI + psycopg3）を Go に置き換えた記録。Go �
 
 ## 戻し方
 
-旧 Python の API は、Git の履歴にある（置き換えの直前は `85d573a`）。DB のスキーマは変えていないので、Compose の `build` を元に戻せば、同じ DB で動く。
+旧 Python の API は、Git の履歴にある（置き換えの直前は `85d573a`）。置き換えでは DB のスキーマを変えていないので、マイグレーションが 0001〜0008 までの DB なら、Compose の `build` を元に戻せば、同じ DB で動く。そのあとに足した 0009〜0012（列・索引・DB ロール）を適用した DB で動くかは、未確認。

@@ -14,12 +14,12 @@
 
 | 誰 | 方法 | 備考 |
 |---|---|---|
-| 顧客 | 開発の既定（`AUTH_MODE=dev`）: ヘッダー `X-Dev-User: <名前>` があればその利用者、無ければ `demo-customer` | 名前は `[a-z0-9-]{1,40}`。本番相当（`APP_ENV=production`）で `AUTH_MODE=dev` なら起動を拒否する。Google ログインは後（P6） |
+| 顧客 | 開発の既定（`AUTH_MODE=dev`）: ヘッダー `X-Dev-User: <名前>` があればその利用者、無ければ `demo-customer` | 名前は `[a-z0-9-]{1,40}`。`APP_ENV` が `development`・`test` 以外（未設定を含む）で `AUTH_MODE=dev` なら起動を拒否する。Google ログインは後（P6） |
 | スタッフ・店長 | `POST /api/staff/login` が返す不透明トークンを `Authorization: Bearer <token>` で送る | 画面は HttpOnly Cookie `shop_order_staff` に入れ、サーバー側で付け替える。トークンはハッシュだけ保存。有効 12 時間 |
 
 **ログインの制限:** 15 分の窓で、email ごとに 5 回、接続元（IP。IPv6 は /64 ごと）ごとに 30 回、全体で 300 回（設計の既定。`backend/limits.go`）。どれかに達すると、窓が過ぎるまで 429（どの上限かは返さない）。成功すると、その email の分だけ消える。画面は、ブラウザーから受けた `X-Forwarded-For` を API へそのまま渡し、API は右から `TRUSTED_PROXY_HOPS` 番目の値を接続元とする（既定 0 = ヘッダーを見ない。画面からのログインは、全員が画面のサーバーの IP で数えられる。Compose は 1）。**手前にプロキシの無い手元の環境では、この値は送る側が偽れる**（公開するときは、プロキシの段数に合わせる）。限界: email を狙った締め出しと、全体の上限を使った締め出し（新しいログインだけ。ログイン済みのセッションには及ばない）はできる。
 
-デモのスタッフ（`seed_demo`・`DEMO_DATA=allow` だけ）: 各店 `staff-<店の code>@oasis-cafe.example`、店長（全店）`manager@oasis-cafe.example`。パスワードは環境変数 `DEMO_STAFF_PASSWORD`（既定 `oasis-demo-pass`。ダミーで、秘密ではない）。
+デモのスタッフ（`api seed`・`DEMO_DATA=allow` だけ）: 各店 `staff-<店の code>@oasis-cafe.example`、店長（全店）`manager@oasis-cafe.example`。パスワードは環境変数 `DEMO_STAFF_PASSWORD`（既定 `oasis-demo-pass`。ダミーで、秘密ではない）。
 
 ## 店・メニュー（既存を拡張）
 
@@ -40,7 +40,7 @@
 | API | 内容 |
 |---|---|
 | `GET /api/cart` | 今のカート（無ければ空を作る） |
-| `PUT /api/cart` `{store_id: int \| null, fulfillment: "pickup"}` | 店と受け取り方法。`delivery` は 422（`delivery_unsupported`。P2 まで）。版が上がる |
+| `PUT /api/cart` `{store_id: int \| null, fulfillment: "pickup"}` | 店と受け取り方法。版が上がる。`delivery` と住所・枠は、下の「宅配（P2）」の「顧客: カート」 |
 | `PUT /api/cart/items/{variant_id}` `{qty: 0..20}` | **絶対値指定**。0 で外す。1 注文の行は 30 まで。版が上がる |
 | `DELETE /api/cart` | 空にする |
 | `POST /api/cart/checkout-proposal` | 確定の許可証（有効 10 分）を作る。検証に通らなければ 409 `{code}`（下） |
@@ -102,7 +102,7 @@
 - 追加のエラー `code`: `unauthorized`(401) / `forbidden`(403) / `store_not_found`・`variant_not_found`・`proposal_not_found`(404) / `too_many_lines`・`invalid_delta`・`reason_required`・`store_required`・`invalid_status`(422) / `idempotency_in_progress`・`insufficient_stock`(409) / `internal_error`(500)。本文はいつも固定の文。
 - 受付の状態は `placed` `paid` `accepted` `preparing` `ready` `completed` `cancelled` の 7 つ。宅配の注文では、これに宅配の状態が増える（下の「宅配（P2）」）。
 
-**まだの点**: 顧客の本物のログイン（P6。いまは `X-Dev-User` だけ）、通知。宅配（P2）・チャット（P3）・分析（P4）の API は実装済み（下の各節。2026-12-25 にコードを読んで確認）。冪等キーは、期限で消さない（保持は 24 時間以上の下限を満たす。消す処理は未実装）。
+**まだの点**: 顧客の本物のログイン（P6。いまは `X-Dev-User` だけ）、通知。宅配（P2）・チャット（P3）・分析（P4）の API は実装済み（下の各節。2026-12-25 にコードを読んで確認）。冪等キーは、作られて 7 日たったものを worker が消す（`IDEMPOTENCY_SWEEP=on` のときだけ。既定は off で、消さない。[order-flow.md](order-flow.md)「冪等キーの掃除」。保持は 24 時間以上の下限を満たす）。
 
 ## 宅配（P2）
 
@@ -160,7 +160,7 @@
 `Slot`: `{ "id": 41, "starts_at": "...Z", "ends_at": "...Z", "capacity": 4, "booked": 1, "remaining": 3, "available": true, "unavailable_reason": null | "full" | "cutoff" }`
 
 - `reason` が付くときは、`slots` は空（枠を出さない）。休業 = `store_closures` の臨時休業・定休日・MO 不可店。砂嵐 = `zone_id` の区画の `is_suspended`。
-- 枠は、営業時間の開店から 30 分ごと。**最後の枠は、ラストオーダーの時刻に終わるもの**（資料の「ラストオーダーの 30 分前まで受け付ける」の読み替え。新設）。
+- 枠は、営業時間の開店から 30 分ごと。**最後の枠は、ラストオーダーの時刻に終わるもの**（[world.md](world.md)「宅配」の「ラストオーダーの 30 分前まで受け付ける」の読み替え。新設）。
 - `available: false` の枠も一覧に出す（`full` = 満席、`cutoff` = 受付の締めを過ぎた）。
 - 枠は、見た日の分が無ければ、その場で作る（`INSERT ... ON CONFLICT DO NOTHING`。同時に呼んでも重ならない）。
 
@@ -221,7 +221,7 @@
 
 | API | 内容 |
 |---|---|
-| `GET /api/staff/couriers?store_id=` | 配達員の一覧（`resolve_store` の規則は在庫と同じ。店長は省略で全店） |
+| `GET /api/staff/couriers?store_id=` | 配達員の一覧（`resolveStore` の規則は在庫と同じ。店長は省略で全店） |
 | `GET /api/staff/deliveries?status=&store_id=` | 配車ボード: `{ "provider": "mock" \| "inhouse", "couriers": [Courier], "orders": [DispatchOrder] }`。`status` の既定は `ready,assigned,picked_up,delivering,delivery_failed`。`DispatchOrder` = `StaffOrder` + `suggestion`（`ready` のとき `{courier_id, courier_name, minutes}`。提案できなければ null）。枠の開始が早い順 |
 | `POST /api/staff/orders/{public_id}/assign` `{courier_id}` | `ready` → `assigned`（`assigned` のときは担当の付け替え）。**自店の勤務中の配達員だけ**（他店・無い ID は 404 `courier_not_found`、勤務外は 409 `courier_off_duty`）。宅配でない注文・他の状態は 409 `invalid_transition`。`StaffOrder` を返す |
 | `POST /api/staff/orders/{public_id}/redeliver` `{slot_id?}` | `delivery_failed` → `ready`（再配達）。新しい枠を取り（`slot_id` を省くと、選べる中で最も早い枠。無ければ 409 `no_slot_available`）、古い枠を戻す。`attempt` が増え、担当・暗証コードは外れる（集荷で作り直す）。区画が砂嵐なら 409 `zone_suspended` |
@@ -229,7 +229,7 @@
 | `GET /api/delivery/zones` | 砂嵐の状態を含む区画の一覧（上。認証なし） |
 | `PUT /api/staff/zones/{zone_id}/suspension` `{suspended: bool}` | **店長だけ**（staff・courier は 403）。砂嵐の警報を立てる / 解除する。立っている間は、その区画の枠が出ず、確認・確定が 409 `zone_suspended`。すでに確保した枠の注文は、取り消さない。`Zone` を返す |
 
-**配達員の提案**は、差し替えられる関数（`delivery_rules.PROPOSERS`。環境変数 `ASSIGNMENT_POLICY`、既定 `nearest`）。`nearest` は、勤務中の配達員を、**最後にいた区画から店の区画までの所要分**（`zone_travel_minutes`。同じ区画は 0。区画が分からなければ 0）が小さい順、同じなら担当中の件数が少ない順、同じなら ID の順に並べ、先頭を返す。
+**配達員の提案**は、差し替えられる関数（`backend/deliveryrules.go` の `proposers`。環境変数 `ASSIGNMENT_POLICY`、既定 `nearest`）。`nearest` は、勤務中の配達員を、**最後にいた区画から店の区画までの所要分**（`zone_travel_minutes`。同じ区画は 0。区画が分からなければ 0）が小さい順、同じなら担当中の件数が少ない順、同じなら ID の順に並べ、先頭を返す。
 
 ### 配達員（role = courier）
 
@@ -255,7 +255,7 @@
 
 返すのは `CourierDelivery`（操作の後の状態。`deliver` の成功は `status: "completed"`）。`pickup`・`depart`・`deliver`・`fail` は、すべて `order_events` に残る（`actor_type` は `staff`、`actor_id` は配達員の ID。暗証コード凍結と模擬の進行は `system`）。
 
-### 状態の遷移の表（`orders.py` の `TRANSITIONS` に足したもの）
+### 状態の遷移の表（`backend/orders.go` の `transitions` に足したもの）
 
 | 遷移 | 誰が |
 |---|---|
@@ -373,7 +373,7 @@
 
 ### 状態（2026-11-21 に実装。その後の変更に合わせて更新）
 
-バックエンド・画面とも実装した（店頭受け取りだけ。宅配の分析は P2 の後）。集計の作成は `api analytics-build`（[metrics.md](metrics.md)）。ダミーの履歴は `DEMO_DATA=allow api seed --reset --history`。**この節のエンドポイントは、API の約束としては新設**（P1 の契約を変えていない）。
+バックエンド・画面とも実装した。集計は受け取り方法で絞らないので、完了した宅配（P2）の注文も、送料込みで売上に入る（[metrics.md](metrics.md)）。宅配の分析（受け取り方法の比率・配達）は未着手。集計の作成は `api analytics-build`（[metrics.md](metrics.md)）。ダミーの履歴は `DEMO_DATA=allow api seed --reset --history`。**この節のエンドポイントは、API の約束としては新設**（P1 の契約を変えていない）。
 
 ## チャット（P3）
 
@@ -420,6 +420,6 @@ error                  {errorText}                                              
 
 ### ツール（AI に見せるもの）
 
-`search_menu`・`get_item`・`get_cart`・`set_cart_item`・`set_fulfillment`・`check_slots`・`propose_checkout`・`list_my_orders`・`get_order_status` の 9 つだけ（[chat.md](chat.md)「ツール」）。引数に `user_id`・`store_id` は無く、余分な引数は拒否する。1 ターンの書き込み（`set_cart_item`・`set_fulfillment`・`propose_checkout`）は 3 回まで。宅配（`set_fulfillment` の `delivery`・`check_slots`）は準備中で、`delivery_unavailable` を返す（P2 まで）。ツール呼び出しは `chat_tool_calls` に残る（名前・引数・状態 `ok` / `error` / `rejected`・結果・カートの版の前後）。
+`search_menu`・`get_item`・`get_cart`・`set_cart_item`・`set_fulfillment`・`check_slots`・`propose_checkout`・`list_my_orders`・`get_order_status` の 9 つだけ（[chat.md](chat.md)「ツール」）。引数に `user_id`・`store_id` は無く、余分な引数は拒否する。1 ターンの書き込み（`set_cart_item`・`set_fulfillment`・`propose_checkout`）は 3 回まで。宅配（`set_fulfillment` の `delivery`・`check_slots`）は、チャットではまだ使えず、`delivery_unavailable` を返す（宅配の API〔P2〕は実装済み）。ツール呼び出しは `chat_tool_calls` に残る（名前・引数・状態 `ok` / `error` / `rejected`・結果・カートの版の前後）。
 
 **状態（2026-11-21 に実装。その後の変更に合わせて更新）:** 上のすべてをバックエンドに実装した。実モデルは未接続（`CHAT_MODEL=mock`。`gemini` は起動時にエラー）。

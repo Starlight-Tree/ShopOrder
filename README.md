@@ -54,7 +54,7 @@ docker compose run --rm --build seed    # dummy stores, menu, stock and demo sta
 docker compose up -d --build
 ```
 
-- UI: <http://localhost:3400>, API docs: <http://localhost:8400/docs> (the ports leave room for JobNavi and DocuNavi).
+- UI: <http://localhost:3400>, API health check: <http://localhost:8400/health> (the ports leave room for JobNavi and DocuNavi).
 - Stop: `docker compose down`; add `-v` to delete the DB too.
 - Demo accounts (local only, all dummy): staff `staff-residential-main@oasis-cafe.example` at <http://localhost:3400/staff/login>, manager `manager@oasis-cafe.example` at <http://localhost:3400/manager/login>. The default password is `oasis-demo-pass`. Customers need no login in development.
 - For past sales in the manager console, load the demo history ([docs/development.md](docs/development.md)); it resets the demo data.

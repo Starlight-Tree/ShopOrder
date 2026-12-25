@@ -10,7 +10,7 @@ cart(下書き) ─確定ボタン→ placed ─支払い→ paid ─店が受�
         受け取り（店頭）: ready ─渡す→ completed                                       │
         宅配:  ready ─割り当て→ assigned ─集荷→ picked_up ─出発→ delivering ─→ delivered → completed
                                                                       └ 不在 → delivery_failed ─再配達 / 取消し
-  どこからでも（条件つき）: cancelled / refunded
+  どこからでも（条件つき）: cancelled（返金は注文の状態ではなく、payments の状態 refunded）
 ```
 
 | 遷移 | 誰が | 条件・副作用 |
@@ -61,7 +61,7 @@ cart(下書き) ─確定ボタン→ placed ─支払い→ paid ─店が受�
 - **配達員:** 浮上スクーター（新設）。割り当ては、最初は店が画面で選ぶ + 区画間の所要時間による最寄りの提案。割り当ての方針は差し替え可能な関数にしておく（巡回の最適化は後）。
 - **受け渡し:** 暗証コード（4 桁・ハッシュ・5 回で凍結・完了か 24 時間で失効）。写真は任意で、保持は短く（既定 30 日）、見られるのは店長と当該注文の関係者だけ。
 - **配達の所要時間** は `order_events` の時刻から計算する（p50・p90）。
-- **模擬の配達:** 開発の既定は `DeliveryProvider=mock`。worker が時間経過で `delivering → delivered` まで進める（実在の事業者への差し替え口は残す）。
+- **模擬の配達:** 開発の既定は `DeliveryProvider=mock`（環境変数は `DELIVERY_PROVIDER`）。既定では、時間がたっても進まない。`mock-advance`（[api.md](api.md)「スタッフ・店長: 配車」）で 1 つずつ進める。`DELIVERY_MOCK_AUTOPILOT=on`（既定は `off`。Compose は渡していない）のときだけ、worker が、割り当てた配達を、前の変化から `DELIVERY_MOCK_STEP_SECONDS`（既定 30 秒）たつごとに 1 つ、`delivering → delivered` まで進める。実在の事業者への差し替え口は残す。
 
 ## 世界観との接点（新設。確定した設定ではない）
 
@@ -79,13 +79,13 @@ cart(下書き) ─確定ボタン→ placed ─支払い→ paid ─店が受�
 
 設計から変えた点・決めた細部:
 
-- **状態遷移の表は `orders.py` の `TRANSITIONS` の 1 か所**（from, to, 許す actor）。表に無い遷移は 409。顧客の取消しだけ、表が許さないときのコードが `not_cancellable`（他は `invalid_transition`）。スタッフの取消しは `paid` から `ready` まで（`placed` は支払い前で、店の対象外）。
-- **確保の期限は `stock_reservations.expires_at`**（`orders` には列を持たない）。支払い完了で NULL。期限切れ（`expire_stale`）は `placed` で確保が `held` のものを、`FOR UPDATE OF o SKIP LOCKED` で押さえて `cancelled`（reason `payment_timeout`、actor `system`）にする。呼ぶのは worker（30 秒ごと）と、注文の読み取り・確定・スタッフの一覧・在庫の一覧の前（遅延）。`pay` は自分で期限を見て、過ぎていれば取り消して 409 `reservation_expired`。
+- **状態遷移の表は `backend/orders.go` の `transitions` の 1 か所**（from, to, 許す actor）。表に無い遷移は 409。顧客の取消しだけ、表が許さないときのコードが `not_cancellable`（他は `invalid_transition`）。スタッフの取消しは `paid` から `ready` まで（`placed` は支払い前で、店の対象外）。
+- **確保の期限は `stock_reservations.expires_at`**（`orders` には列を持たない）。支払い完了で NULL。期限切れ（`expireStale`）は `placed` で確保が `held` のものを、`FOR UPDATE OF o SKIP LOCKED` で押さえて `cancelled`（reason `payment_timeout`、actor `system`）にする。呼ぶのは worker（30 秒ごと）と、注文の読み取り・確定・スタッフの一覧・在庫の一覧の前（遅延）。`pay` は自分で期限を見て、過ぎていれば取り消して 409 `reservation_expired`。
 - **冪等キーの再送は、最初の応答の写しではなく、その注文の今の状態を返す。** `idempotency_keys.response` には作成時の応答を残す（注文の特定に使う）。同じキー・違う本文は 422。確定が失敗（売り切れなど）すれば、キーも確保も提案の使用済みも、すべて戻る（同じキーでやり直せる）。同じキーの並行リクエストは、先の commit まで待つ。
-- **未払いの上限:** 1 人が同時に持てる未払い（`placed`）の注文は 2 件まで（`MAX_UNPAID_ORDERS`。払わずに確定を繰り返して在庫を押さえ続けることを防ぐ）。超えたら 409 `too_many_unpaid_orders`。
+- **未払いの上限:** 1 人が同時に持てる未払い（`placed`）の注文は 2 件まで（`backend/limits.go` の `maxUnpaidOrders`。環境変数ではなく定数。払わずに確定を繰り返して在庫を押さえ続けることを防ぐ）。超えたら 409 `too_many_unpaid_orders`。
 - **ロックの順:** 冪等キー → カート → 在庫の残高（品目 ID の昇順）→ 受け取り番号の採番（確定）。既存の注文を触る操作は、注文の行 → 確保 → 在庫の残高（品目 ID の昇順）。デッドロック（40P01）・直列化失敗（40001）は、確定・支払い・取消し・スタッフの遷移・期限切れの戻しを 3 回まで再試行する。**期限切れの戻しは 1 注文ごとに別のトランザクション**（複数の注文の残高を 1 つのトランザクションで取ると、ほかの操作と順が逆になってデッドロックする。2026-11-21 の読み取りレビューで再現）。期限切れの戻しの失敗は、呼び出し元の読み取り・確定を止めず、次の巡回でやり直す。
-- **営業時間の判定:** MO 不可店と臨時休業（`store_closures`）は常に見る。定休日・営業時間・ラストオーダー・販売時間帯は `ORDER_HOURS_CHECK=off`（開発の便宜。既定 on）のとき見ない。季節の期間は常に見る。ラストオーダーの時刻ちょうど・`sold_until` ちょうどは「出せる」、閉店の時刻ちょうどは「時間外」。判定の時刻は `LOCAL_UTC_OFFSET_HOURS`（既定 9）のローカル時刻で、`business_date` も同じ。`APP_ENV=production` では、`AUTH_MODE=dev` も `ORDER_HOURS_CHECK=off` も起動を拒否する。
-- **受け取り番号**は、店 × 営業日の連番（`store_order_counters` の `INSERT ... ON CONFLICT DO UPDATE ... RETURNING`）。注文の確定の最後に採番して、ロックの時間を短くする。`public_id` は紛らわしい文字を除く 8 文字（`secrets`）。
+- **営業時間の判定:** MO 不可店と臨時休業（`store_closures`）は常に見る。定休日・営業時間・ラストオーダー・販売時間帯は `ORDER_HOURS_CHECK=off`（開発の便宜。既定 on）のとき見ない。季節の期間は常に見る。ラストオーダーの時刻ちょうど・`sold_until` ちょうどは「出せる」、閉店の時刻ちょうどは「時間外」。判定の時刻は `LOCAL_UTC_OFFSET_HOURS`（既定 9）のローカル時刻で、`business_date` も同じ。`APP_ENV` が `development`・`test` 以外（未設定を含む）では、`AUTH_MODE=dev`・`ORDER_HOURS_CHECK=off`・模擬決済（`PAYMENT_PROVIDER=mock`）のどれか 1 つでもあれば、起動を拒否する。
+- **受け取り番号**は、店 × 営業日の連番（`store_order_counters` の `INSERT ... ON CONFLICT DO UPDATE ... RETURNING`）。注文の確定の最後に採番して、ロックの時間を短くする。`public_id` は紛らわしい文字を除く 8 文字（`crypto/rand`）。
 - **ポイント:** `completed` で `floor(合計 / 100)` 点を、`loyalty_ledger`（`earn` は 1 注文に 1 回の部分 UNIQUE）と `users.loyalty_points` へ、同じトランザクションで。0 点なら台帳に書かない。失効・無料券の引き換え（`expire` / `redeem`）は表だけで、処理は未実装。
 - **ログイン:** 失敗の回数は、email ごと・接続元（IP）ごと・全体で制限する（[api.md](api.md)「認証」の「ログインの制限」）。email を狙った締め出しはできる（未対策）。
 - **夜間の照合:** worker が 1 日 1 回（`RECONCILE_HOUR`。既定は店のローカル時刻の 3 時を過ぎた最初の巡回）、台帳から残高を計算し直して比べる。食い違いは、直さずに、店・品目・数だけをログに出す。手で流すときは `api reconcile`（終了コード 0 = 合っている / 1 = 食い違いか失敗）。

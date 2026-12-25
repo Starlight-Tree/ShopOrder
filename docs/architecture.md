@@ -8,16 +8,16 @@
 
 ```
 ブラウザ ─ Next.js 16（画面 3400。Server Component から API を呼ぶ）
-              │  └ /api/chat（Route Handler。SSE を中継。Cookie → 短命 JWT）
-              │  └ Better Auth（顧客の Google ログイン。Next.js の中で動く）
+              │  └ まだ無い: /api/chat（Route Handler。SSE を中継。Cookie → 短命 JWT）
+              │  └ まだ無い: Better Auth（P6。顧客の Google ログイン。Next.js の中で動く）
               ▼
-           Go の API（8400）── Postgres 17（db。ホストへは出さない）
-              ▲
-           worker（同じイメージ。予約の期限切れ・模擬の配達進行・夜間の集計）
+           Go の API（8400）──┬─ Postgres 17（db。ホストへは出さない）
+           worker ────────────┘
+             （API と同じイメージ。予約の期限切れ・掃除・夜間の在庫の照合・模擬の配達進行〔既定は off〕）
 ```
 
-- **API はサーバー側から呼ぶ**（JobNavi と同じ）。ブラウザは API を直接呼ばず、CORS に頼らない。チャットのストリームだけ、Route Handler が中継する。
-- **ロールは 2 系統。** 顧客は Better Auth（Google）→ 15 分の JWT → API が JWKS で検証。店のスタッフ（staff・courier・manager）は、API が発行する不透明トークン（`token_hash` だけ保存）を HttpOnly Cookie で持つ。アカウント・セッション・Cookie が別（JobNavi の求職者 / 園と同じ）。開発の既定は `AUTH_MODE=dev`（固定のダミー利用者で入る。本番相当の設定では起動を拒否）。
+- **API はサーバー側から呼ぶ**（JobNavi と同じ）。ブラウザは API を直接呼ばず、CORS に頼らない。チャットのストリームだけ、Route Handler が中継する（チャットの画面と一緒に作る。まだ無い）。
+- **ロールは 2 系統。** 顧客は Better Auth（Google）→ 15 分の JWT → API が JWKS で検証（P6。まだ無い）。店のスタッフ（staff・courier・manager）は、API が発行する不透明トークン（`token_hash` だけ保存）を HttpOnly Cookie で持つ。アカウント・セッション・Cookie が別（JobNavi の求職者 / 園と同じ）。開発の既定は `AUTH_MODE=dev`（固定のダミー利用者で入る。本番相当の設定では起動を拒否）。
 - **権限は API の 1 か所の関門で決める。** 利用者・店・ロールはセッションから取り、リクエストの値を信用しない。他人の注文・他店のデータは SQL の `WHERE` に所有者・店の条件を入れ、取得前に絞る（他は 404）。
 - **差し替え口（Protocol + 模擬 + 設定で選ぶ）:** `PaymentProvider`（模擬 / 実）、`DeliveryProvider`（自前 / 模擬の外部）、`Notifier`（アプリ内の通知欄 / Web Push / メール）、`ChatModel`（模擬 / Gemini）。JobNavi の `Storage` と同じ型。設定の値が不正なら起動を失敗させ、別の実装へ黙って落とさない。既定はすべて模擬。
 - **画面の更新:** MVP は短い間隔の再取得（ポーリング）。調理ボード・追跡画面で足りなくなったら、Postgres の `LISTEN/NOTIFY` と SSE にする（ADR で決める）。
@@ -31,9 +31,9 @@
 | DB | Postgres 17。拡張なし（pgvector・PostGIS は使わない） | JobNavi と同じ。地図は区画の表で足りる |
 | マイグレーション | JobNavi の実行器を写す（番号付き SQL・sha256・DROP 禁止・advisory lock）。**0001 から連番**（JobNavi の「既存の初期スキーマとの照合」は、既存の DB が無いので持ち込まない） | 流儀を揃える |
 | 画面 | Next.js 16（App Router）、React 19、TypeScript、Vitest | JobNavi・DocuNavi と同じ |
-| グラフ | shadcn/ui の Chart（Recharts v3）。ヒートマップとコホート表は HTML の `<table>` + CSS 変数の色 | SVG・CSS 変数でダークに対応。表は読み上げられる（調査: 公式の文書で確認、2026-11-21） |
-| チャットの画面 | `ai` + `@ai-sdk/react` の `useChat`（UI message stream） | DocuNavi と同じ |
-| チャットのバックエンド | LangGraph + `langchain-google-genai`。ガードは DocuNavi の `guardrails.py` を写す | 骨格が既にある。LLM は `ChatModel` の裏 |
+| グラフ | Recharts v3 を直接使う（shadcn/ui の Chart は使わない。[analytics.md](analytics.md)「状態」）。ヒートマップとコホート表は HTML の `<table>` + CSS 変数の色 | SVG・CSS 変数でダークに対応。表は読み上げられる（調査: 公式の文書で確認、2026-11-21） |
+| チャットの画面（まだ無い） | `ai` + `@ai-sdk/react` の `useChat`（UI message stream） | DocuNavi と同じ |
+| チャットのバックエンド | 素の Go のループ（`backend/chat_agent.go`。LangGraph・langchain は使わない）。ガードは DocuNavi の `guardrails.py` を写した（`backend/chat_guardrails.go`） | 短い 1 ターンで終わるので、状態の保存・再開が要らない（[chat.md](chat.md)「構成」）。LLM は `ChatModel` の裏 |
 | テスト | go test（使い捨て Postgres。旧 Python の応答の再生を含む）、Vitest、Playwright（E2E。開発コンテナと CI で流す。[development.md](development.md)） | JobNavi と同じ |
 | 開発環境 | Docker Compose（db・api・frontend・worker。道具は `profile: tools`）、devcontainer、Node 24・Go 1.26 | JobNavi と同じ。ポートは 3400 / 8400 |
 | CI | GitHub Actions（外部 API を呼ばない。デプロイを含まない） | JobNavi と同じ |
@@ -46,22 +46,22 @@
 | 元 | 写す先 | 変える点 |
 |---|---|---|
 | JobNavi `backend/app/migrate.py`・`migrations/` | `backend/migrate.go`（済み） | 初期スキーマの照合を除き、0001 から連番・ロックの鍵 |
-| JobNavi `settings.py`・`storage.py` の型・`test_demo_guard.py` | `settings.py`・各 Provider | Provider の種類 |
-| JobNavi `auth.py`・`jwt_auth.py`・`garden.py` | `auth.py`・`staff.py` | ロール（staff / courier / manager）と店の条件 |
-| JobNavi `seed_demo.py` の作法（`demo_key`・`--reset`・`--extend`） | `seed_demo.py` | 12 店・メニュー・注文の履歴 |
-| JobNavi `recruits.py` の検索・facets | メニューの絞り込み | 種類（温度・カテゴリ・アレルゲン） |
-| DocuNavi `guardrails.py`・`graph.py`・`tools.py`・`resilience.py`・`ui_stream.py`・`routes.py` | `app/chat/` | プロンプト・ツールを注文用に。確定系のツールは置かない |
-| DocuNavi `useChat.ts`・`MessageList`・`Composer` | `frontend/src/chat/` | 出典カードを商品・カート・確認カードに |
-| DocuNavi の評価（golden・規則ベースの評価器） | `evals/` | 確定が 0 回・他人の注文が出ない・価格が結果にある |
+| JobNavi `settings.py`・`storage.py` の型・`test_demo_guard.py` | `backend/settings.go`（差し替え口の選択と `DEMO_DATA` の門番）・`payment.go`・`chat_model.go` | Provider の種類 |
+| JobNavi `auth.py`・`jwt_auth.py`・`garden.py` | `backend/auth.go`・`security.go`（顧客の JWT はまだ無い。P6） | ロール（staff / courier / manager）と店の条件 |
+| JobNavi `seed_demo.py` の作法（`demo_key`・`--reset`・`--extend`） | `backend/seed.go`・`seed_data.go`・`seedhistory.go` | 12 店・メニュー・注文の履歴 |
+| JobNavi `recruits.py` の検索・facets | メニューの絞り込み（今は、画面のカテゴリのタブと、チャットの `search_menu`） | 種類（今はカテゴリだけ。温度・アレルゲンはまだ無い） |
+| DocuNavi `guardrails.py`・`graph.py`・`tools.py`・`resilience.py`・`ui_stream.py`・`routes.py` | `backend/chat_*.go`・`routes_chat.go` | プロンプト・ツールを注文用に。確定系のツールは置かない。`graph.py`（LangGraph）は写さず、素の Go のループにした |
+| DocuNavi `useChat.ts`・`MessageList`・`Composer` | `frontend/src/chat/`（まだ無い） | 出典カードを商品・カート・確認カードに |
+| DocuNavi の評価（golden・規則ベースの評価器） | `backend/eval_test.go`（説明は [evals/README.md](../evals/README.md)） | 確定が 0 回・他人の注文が出ない・価格が結果にある |
 | 両方の `.claude/`・`CLAUDE.md` の構成・ADR | 済み（`.claude/`・`docs/decisions/`） | ShopOrder 向けに書き直し済み |
 
 ## ディレクトリ
 
 ```
-backend/   app/（今: main・settings・db・migrate・seed_demo・schemas。これから: auth・staff・menu・cart・orders・payments・inventory・delivery・chat・analytics・jobs）, app/migrations/, tests/
-frontend/  app/（(shop)・(staff)・(manager)・api/）, src/（components・lib・chat・charts）
-evals/     チャットの評価（golden）
-scripts/   verify.sh・check-versions.sh・check-sensitive-terms.sh
+backend/   Go の API（1 つの package main。ファイルごとの役割は go-migration.md「構成」）, migrations/, testdata/
+frontend/  app/（(shop)・staff・manager・shop-actions）, src/（components・lib・styles・test）, e2e/, public/images/menu/, scripts/
+evals/     README だけ（チャットの評価の説明。評価のコードは backend/eval_test.go）
+scripts/   verify.sh・check-versions.sh・check-sensitive-terms.sh・generate-images/
 docs/      world.md ほか。決定は docs/decisions/
 ```
 
