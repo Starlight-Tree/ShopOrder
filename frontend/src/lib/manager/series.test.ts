@@ -86,6 +86,7 @@ describe('前期比の文', () => {
     const t = comparisonText({ state: 'not_comparable', previous_sales_lumi: null, change_pct: null, reason: 'weekday_mismatch', message: 'x' });
     expect(t.ok).toBe(false);
     expect(t.text).toBe('比較不可。曜日の構成が前の期間と違うため、比べられません。');
+    expect(comparisonText({ state: 'not_comparable', previous_sales_lumi: null, change_pct: null, reason: 'current_missing', message: 'x' }).text).toContain('この期間に、まだ集計していない日がある');
     expect(comparisonText({ state: 'not_comparable', previous_sales_lumi: null, change_pct: null, reason: 'unknown_code', message: 'API の文' }).text).toBe('比較不可。API の文');
   });
 });

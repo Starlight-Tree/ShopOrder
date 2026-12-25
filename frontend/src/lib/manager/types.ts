@@ -23,7 +23,7 @@ export type Grain = 'day' | 'week' | 'month';
 
 export type SalesPoint = { start: string; sales_lumi: number | null; orders: number | null; open_days: number; state: DayState };
 
-export type NotComparableReason = 'previous_missing' | 'weekday_mismatch' | 'open_days_mismatch' | 'previous_zero';
+export type NotComparableReason = 'previous_missing' | 'current_missing' | 'weekday_mismatch' | 'open_days_mismatch' | 'previous_zero';
 export type Comparison =
   | { state: 'ok'; previous_sales_lumi: number | null; change_pct: number | null; reason: null; message: null }
   | { state: 'not_comparable'; previous_sales_lumi: null; change_pct: null; reason: NotComparableReason | string | null; message: string | null };

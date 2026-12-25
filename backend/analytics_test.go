@@ -163,3 +163,30 @@ func TestASmallCohortIsNotHiddenAlone(t *testing.T) {
 		t.Errorf("隠した行 %v: 顧客の合計 %d − 出ている行 %d で戻せる", hidden, *out.TotalCustomers, shown)
 	}
 }
+
+// 今の期間に未集計の日があるときは、比べない（売上が足りないまま、減ったように見えるため）。
+func TestSalesAreNotComparedWhenTheCurrentPeriodIsIncomplete(t *testing.T) {
+	newTestDB(t)
+	freezeClock(&goldenNow)
+	today, store := dateOnly{2026, 11, 26}, 1
+	sales := func() salesSeriesOut {
+		return inTx(func(tx *tx) salesSeriesOut { return analyticsSales(tx, &store, today, "day", 28) })
+	}
+	if c := sales().Comparison; c.State != "ok" {
+		t.Fatalf("前提: 全部集計済みなら比べる: %+v", c)
+	}
+	withTx(func(tx *tx) { // 直近 7 日の集計を流していない状態
+		tx.exec("DELETE FROM analytics.daily_store_summary WHERE business_date >= '2026-11-19'")
+	})
+	out := sales()
+	if out.Total.MissingDays != 7 {
+		t.Fatalf("前提: 未集計は 7 日: %+v", out.Total)
+	}
+	if c := out.Comparison; c.State != "not_comparable" || c.Reason == nil || *c.Reason != "current_missing" || c.Message == nil || *c.Message == "" || c.ChangePct != nil {
+		pct := pyFloat(0)
+		if c.ChangePct != nil {
+			pct = *c.ChangePct
+		}
+		t.Errorf("未集計の日があるのに比べた: state=%s change=%v", c.State, pct)
+	}
+}

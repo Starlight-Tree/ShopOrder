@@ -12,6 +12,7 @@ export const MGMSG = {
 
 export const COMPARISON_REASONS: Record<string, string> = {
   previous_missing: '前の期間の集計が足りないため、比べられません。',
+  current_missing: 'この期間に、まだ集計していない日があるため、比べられません。',
   weekday_mismatch: '曜日の構成が前の期間と違うため、比べられません。',
   open_days_mismatch: '営業日の数が前の期間と違う（休業があった）ため、比べられません。',
   previous_zero: '前の期間の売上が 0 のため、比べられません。',

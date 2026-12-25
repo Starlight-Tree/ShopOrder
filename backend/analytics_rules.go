@@ -316,6 +316,7 @@ type comparisonOut struct {
 
 var comparisonMessages = map[string]string{
 	"previous_missing":   "前の期間の集計が足りないため、比べられません。",
+	"current_missing":    "この期間に、まだ集計していない日があるため、比べられません。",
 	"weekday_mismatch":   "曜日の構成が前の期間と違うため、比べられません。",
 	"open_days_mismatch": "営業日の数が前の期間と違う（休業があった）ため、比べられません。",
 	"previous_zero":      "前の期間の売上が 0 のため、比べられません。",
@@ -326,10 +327,13 @@ func notComparable(reason string) comparisonOut {
 	return comparisonOut{State: "not_comparable", Reason: &reason, Message: &msg}
 }
 
-// comparison は前期比。期間の長さと曜日の構成が同じで、営業日の数も同じで、前の期間が全部集計済みのときだけ比べる。足りなければ「比較不可」（理由つき）。
+// comparison は前期比。期間の長さと曜日の構成が同じで、営業日の数も同じで、両方の期間が全部集計済みのときだけ比べる。足りなければ「比較不可」（理由つき）。
 func comparison(cur, prev period) comparisonOut {
 	if prev.missingDays > 0 || prev.openDays == 0 {
 		return notComparable("previous_missing")
+	}
+	if cur.missingDays > 0 { // 未集計の日も営業日に数えるので、ここで止めないと、足りない売上のまま比べる
+		return notComparable("current_missing")
 	}
 	if cur.end.daysSince(cur.start) != prev.end.daysSince(prev.start) || !sameCounts(weekdayCounts(cur.start, cur.end), weekdayCounts(prev.start, prev.end)) {
 		return notComparable("weekday_mismatch")

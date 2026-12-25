@@ -63,6 +63,7 @@ ShopOrder の API（FastAPI + psycopg3）を Go に置き換えた記録。Go �
 - **本文の読み取り**: Content-Type が無い・JSON でない本文は、構文を読まずに 422（FastAPI の `strict_content_type`。旧 Python と同じ。確認済み）。
 - 三角関数・対数は Go の `math`（Python は C ライブラリ）。履歴の seed は、最後の 1 ビットの違いで、まれに別の乱数の境目に入りうる（今回の 2 回の seed では、全表が一致した）。
 - **顧客の人数の秘匿（2026-12-25）**: 旧 Python は、区分・R×F・コホートを別々に隠していたので、見比べて引き算で戻せた。まとめて決めるように直した（[metrics.md](metrics.md)「最小の集計単位」）。golden の「analytics customers」も、直した応答に書き換えた。
+- **前期比（2026-12-25）**: 旧 Python は、今の期間に未集計の日があっても比べ、売上が減ったように見せていた。「比較不可」（`current_missing`）にした。
 - ログの文言は、種類と件数だけで、Python のものとは同じにしていない。
 
 ## 速さ・メモリ（2026-11-26 に実測。目安）
