@@ -2,48 +2,32 @@
 // 業務画面の Server Action。ブラウザーから呼ばれるので、毎回 Cookie のトークンを読み、API が権限を確かめる。
 // 認証切れ（401）のときは、Cookie を消してログインへ。
 import { revalidatePath } from 'next/cache';
-import { cookies } from 'next/headers';
-import { redirect } from 'next/navigation';
+import { clearCookieAndLogin, runWithStaffToken } from '../../../src/lib/staff/action-session';
 import { performLogout, performStockOp, performTransition } from '../../../src/lib/staff/commands';
-import { clearedCookieOptions, STAFF_COOKIE } from '../../../src/lib/staff/cookie';
+import { readStaffToken } from '../../../src/lib/staff/session';
 import type { StockFormState, StockOp, TransitionInput, TransitionResult } from '../../../src/lib/staff/types';
 
-async function tokenOrLogin(): Promise<string> {
-  const token = (await cookies()).get(STAFF_COOKIE)?.value;
-  if (!token) redirect('/staff/login');
-  return token;
-}
-
-async function expireAndLogin(): Promise<never> {
-  (await cookies()).set(STAFF_COOKIE, '', clearedCookieOptions(process.env.NODE_ENV));
-  return redirect('/staff/login');
-}
-
 export async function transitionAction(input: TransitionInput): Promise<TransitionResult> {
-  const token = await tokenOrLogin();
-  const result = await performTransition(token, input);
-  if (!result.ok && result.kind === 'unauthorized') return expireAndLogin();
+  const result = await runWithStaffToken((token) => performTransition(token, input));
   // 成功と、他の人が先に操作した（409・404）ときは、ボードを最新にする
   if (result.ok || result.kind === 'conflict' || result.kind === 'not_found') revalidatePath('/staff');
   return result;
 }
 
 export async function logoutAction(): Promise<void> {
-  const store = await cookies();
-  const token = store.get(STAFF_COOKIE)?.value;
+  const token = await readStaffToken();
   if (token) await performLogout(token);
-  store.set(STAFF_COOKIE, '', clearedCookieOptions(process.env.NODE_ENV));
-  redirect('/staff/login');
+  await clearCookieAndLogin();
 }
 
 async function runStock(op: StockOp, prev: StockFormState, formData: FormData): Promise<StockFormState> {
-  const token = await tokenOrLogin();
-  const result = await performStockOp(token, op, {
-    itemId: formData.get('item_id'),
-    amount: formData.get(op === 'adjust' ? 'delta' : 'qty'),
-    reason: formData.get('reason'),
-  });
-  if (!result.ok && result.kind === 'unauthorized') return expireAndLogin();
+  const result = await runWithStaffToken((token) =>
+    performStockOp(token, op, {
+      itemId: formData.get('item_id'),
+      amount: formData.get(op === 'adjust' ? 'delta' : 'qty'),
+      reason: formData.get('reason'),
+    }),
+  );
   if (result.ok || (!result.ok && result.kind === 'not_found')) revalidatePath('/staff/stock');
   return { status: result.ok ? 'ok' : 'error', message: result.message, seq: prev.seq + 1 };
 }
