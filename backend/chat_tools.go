@@ -1,6 +1,6 @@
 package main
 
-// AI に見せるツール（docs/chat.md の表）と、その実行（backend/app/chat/tools.py の移植）。
+// AI に見せるツール（docs/chat.md の表）と、その実行。
 //   - **確定・決済・個人情報の変更のツールは、ここに存在しない。** 定義（tools）に無い名前は、実行の入口（executeTool）が拒否する（rejected）
 //   - ツールは、REST と同じサービス関数（cart.go・orders.go・rules.go・inventory.go）を呼ぶ。チャット専用の抜け道を作らない
 //   - 利用者・店は、turnContext（スレッドから決めた値）から取る。ツールの引数に user_id・store_id を持たせない（引数は未知の項目を禁止して検証する）

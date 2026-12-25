@@ -1,6 +1,6 @@
 package main
 
-// ダミーの履歴（過去 90 日の注文・在庫の台帳）。**すべてダミー。実在の店・人・企業・売上とは関係がない。**（backend/app/seed_history.py の移植）
+// ダミーの履歴（過去 90 日の注文・在庫の台帳）。**すべてダミー。実在の店・人・企業・売上とは関係がない。**
 //
 //	DEMO_DATA=allow api seed --reset --history
 //

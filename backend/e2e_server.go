@@ -1,6 +1,6 @@
 package main
 
-// E2E（frontend/e2e/、Playwright）用の API サーバー（backend/tests/e2e_server.py の移植）。使い捨ての DB を作り直し、マイグレーションとダミーの履歴つき seed を入れて、待ち受ける。
+// E2E（frontend/e2e/、Playwright）用の API サーバー。使い捨ての DB を作り直し、マイグレーションとダミーの履歴つき seed を入れて、待ち受ける。
 //
 //	cd backend && TEST_DATABASE_URL=<使い捨ての Postgres の管理用 URL> go run . e2e-server
 //

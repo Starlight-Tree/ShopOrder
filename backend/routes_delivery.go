@@ -1,6 +1,6 @@
 package main
 
-// 宅配のルート（住所・区画・時間枠・配車・配達員。backend/app/routes/delivery.py の移植）。契約は docs/api.md「宅配（P2）」。
+// 宅配のルート（住所・区画・時間枠・配車・配達員）。契約は docs/api.md「宅配（P2）」。
 // 住所（line・note）は個人情報。ログに出さない（このファイルは、本文を一切ログに出さない）。
 
 import (

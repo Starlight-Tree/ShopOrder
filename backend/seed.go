@@ -1,6 +1,6 @@
 package main
 
-// ローカル用のダミーデータ（架空の惑星ザーハード、アルカ市のオアシス珈琲）を入れる。実在の店・人・企業のデータは使わない（backend/app/seed_demo.py の移植）。
+// ローカル用のダミーデータ（架空の惑星ザーハード、アルカ市のオアシス珈琲）を入れる。実在の店・人・企業のデータは使わない。
 //
 //	DEMO_DATA=allow api seed                      足りないものを入れる（何度流しても同じ。価格・レシピ・スタッフは書き直す。在庫の数は上書きしない）
 //	DEMO_DATA=allow api seed --reset              店・メニュー・在庫・注文・スタッフを消して入れ直す（台帳の削除は、このときだけ許す）
@@ -41,7 +41,7 @@ type seedOptions struct {
 	asOf           *time.Time
 }
 
-// seedDemo は seed_demo.main。標準出力に出す要約（1〜2 行）を返す。条件に合わないときは error（実行しない）。
+// seedDemo はダミーデータの投入の本体。標準出力に出す要約（1〜2 行）を返す。条件に合わないときは error（実行しない）。
 func seedDemo(opts seedOptions) (string, error) {
 	if opts.history && !opts.reset {
 		return "", fmt.Errorf("--history は --reset と一緒に指定してください（履歴は、空にした DB へ入れます）。実行しませんでした。")

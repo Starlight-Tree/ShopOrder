@@ -1,6 +1,6 @@
 package main
 
-// 認証（backend/app/auth.py の移植）。顧客とスタッフは、アカウント・セッションが別（docs/api.md「認証」）。権限は API が毎回確認し、
+// 認証。顧客とスタッフは、アカウント・セッションが別（docs/api.md「認証」）。権限は API が毎回確認し、
 // 利用者・店・ロールはセッションから取る。
 //   - 顧客: 開発の既定（AUTH_MODE=dev）はヘッダー X-Dev-User（[a-z0-9-]{1,40}。無ければ demo-customer）
 //   - スタッフ: POST /api/staff/login が返す不透明トークンを Authorization: Bearer で送る。保存するのは SHA-256 のハッシュだけ（有効 12 時間）。

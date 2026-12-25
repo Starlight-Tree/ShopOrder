@@ -1,6 +1,6 @@
 package main
 
-// POST /api/chat/threads/{id}/messages の応答（SSE。AI SDK の UI message stream v1 に寄せた形）の組み立て（backend/app/chat/stream.py の移植）。
+// POST /api/chat/threads/{id}/messages の応答（SSE。AI SDK の UI message stream v1 に寄せた形）の組み立て。
 //
 // 形式: text/event-stream。1 チャンクは `data: <JSON>` の行と空行で、最後に `data: [DONE]`。イベントが無い間は、コメント行 `: ping` を送る。
 // ヘッダー x-vercel-ai-ui-message-stream: v1 を付ける。ここは純粋な変換で、DB もモデルも知らない。

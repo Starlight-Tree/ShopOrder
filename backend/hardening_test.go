@@ -1,7 +1,7 @@
 package main
 
-// 設定・マイグレーション実行器・台帳（追記のみ）・同時実行・ログインの制限・掃除・worker・seed の再実行（backend/tests/ の test_settings_and_guard・test_migrate・test_ledger_and_seed・
-// test_concurrency・test_hardening の主な検査の移植）。API の流れ全体は golden_test.go が見張る。
+// 設定・マイグレーション実行器・台帳（追記のみ）・同時実行・ログインの制限・掃除・worker・seed の再実行。
+// API の流れ全体は golden_test.go が見張る。
 
 import (
 	"context"

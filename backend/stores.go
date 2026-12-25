@@ -1,6 +1,6 @@
 package main
 
-// 店の読み取りと、「今、注文を受けられるか」の判定（backend/app/stores.py と main.py の /api/stores・/api/menu の移植）。
+// 店の読み取りと、「今、注文を受けられるか」の判定（/api/stores・/api/menu）。
 
 import (
 	"net/http"

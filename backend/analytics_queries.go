@@ -1,6 +1,6 @@
 package main
 
-// 分析の読み取り（API が呼ぶ薄い層。backend/app/analytics_queries.py と analytics_schemas.py の移植）。確定した日は analytics の日次集計表を読むだけ。
+// 分析の読み取り（API が呼ぶ薄い層）。確定した日は analytics の日次集計表を読むだけ。
 // 当日だけ、元データ（analytics のビュー）から都度。指標の定義は docs/metrics.md。店の範囲（store_id）の権限の確認は、呼ぶ側（routes_analytics.go）。
 // 顧客の人数のセルは、5 人未満を出さない（suppressCells）。顧客は仮名 ID だけを読む（仮名 ID と users の対応の表は読まない）。
 

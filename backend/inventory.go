@@ -1,6 +1,6 @@
 package main
 
-// 在庫: 台帳（stock_movements。追記のみ）+ 残高（stock_balances）。docs/decisions/0004（backend/app/inventory.py の移植）。
+// 在庫: 台帳（stock_movements。追記のみ）+ 残高（stock_balances）。docs/decisions/0004。
 //   - 残高の更新と台帳の追記は、呼ぶ側のトランザクションの中で行う（途中で失敗すれば両方戻る）。ここでは commit しない
 //   - 確保（reserve）は、品目 ID の昇順に、1 文の条件付き UPDATE（available = on_hand - reserved - safety_stock >= n）。0 行なら不足
 //   - 台帳の符号つきの数量: reserve +n / release -n / consume -n（on_hand と reserved の両方）/ receive +n / waste -n / adjust ±n

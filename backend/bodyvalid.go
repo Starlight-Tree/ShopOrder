@@ -1,6 +1,6 @@
 package main
 
-// 本文（JSON）の検査。pydantic v2（lax モード）と同じ種類・文の 422 を作る小さな道具（backend/app/schemas.py の入力モデルの移植）。
+// 本文（JSON）の検査。pydantic v2（lax モード）と同じ種類・文の 422 を作る小さな道具。
 // 応答に出すのは loc / msg / type だけ（入力の値は返さない）。誤りは、宣言の順にまとめて返す。
 
 import (

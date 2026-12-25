@@ -1,6 +1,6 @@
 package main
 
-// ChatModel（差し替え口）。会話の履歴とツールの定義を受け取り、アシスタントの文かツール呼び出しを返す（docs/decisions/0005。backend/app/chat/model.py の移植）。
+// ChatModel（差し替え口）。会話の履歴とツールの定義を受け取り、アシスタントの文かツール呼び出しを返す（docs/decisions/0005）。
 //   - 既定は模擬（CHAT_MODEL=mock。chat_mock.go。決定的な規則ベース）。実 API（Gemini）は P6 で、承認を得てから書く。
 //     設定の選択肢（providers）に 'gemini' はあるが、実装が無いので、選ぶと起動時に明確なエラーにする（模擬へ黙って落とさない）
 //   - モデルは、書き込みの安全を自分で担わない。ツールの検証・上限・出力ガードは、モデルの外（chat_tools.go・chat_guardrails.go・chat_agent.go）が行う

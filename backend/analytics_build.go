@@ -1,6 +1,6 @@
 package main
 
-// 日次集計の作成（元データ → analytics の表）。指標の定義は docs/metrics.md（backend/app/analytics_build.py の移植）。
+// 日次集計の作成（元データ → analytics の表）。指標の定義は docs/metrics.md。
 //
 //	api analytics-build                    前回の続き（直近 15 日ぶんは作り直す）から、昨日まで
 //	api analytics-build --all              最初の注文の日から、昨日まで

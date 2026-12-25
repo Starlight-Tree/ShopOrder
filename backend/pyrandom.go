@@ -1,6 +1,6 @@
 package main
 
-// Python の random.Random（メルセンヌ・ツイスタ MT19937）の移植。seed_history が、文字列の種（"20261121:customer:1" など）から、
+// Python の random.Random（メルセンヌ・ツイスタ MT19937）の移植。seedhistory.go が、文字列の種（"20261121:customer:1" など）から、
 // Python と同じ乱数列でダミーの履歴を作るために使う（Python が作ったデータと同じ中身になる）。
 //   - 種: 文字列（str）は、UTF-8 のバイト列に sha512 を連結して、大きな整数にしてから init_by_array（version 2）
 //   - random(): 53 ビットの小数。getrandbits(k)・randint・choice・choices・sample・gauss は、CPython 3.13 のアルゴリズムと同じ

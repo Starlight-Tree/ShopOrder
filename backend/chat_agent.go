@@ -1,6 +1,6 @@
 package main
 
-// ツールを呼ぶ会話のループ（素の Go。LangGraph・langchain は使わない。backend/app/chat/agent.py の移植）。
+// ツールを呼ぶ会話のループ（素の Go。LangGraph・langchain は使わない）。
 //
 // 1 ターン（1 回の発話への応答）の流れ:
 //

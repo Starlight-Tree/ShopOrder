@@ -1,9 +1,9 @@
 package main
 
-// HTTP の入口（backend/app/main.py と FastAPI の挙動の移植）。経路・応答の形・エラーの文は、Python の API と同じにする。
+// HTTP の入口。経路・応答の形・エラーの文は、旧 Python の API（FastAPI）と同じにする。
 //   - 応答の JSON は compact（非 ASCII もそのまま）。項目の順は pydantic のモデルと同じ
 //   - 404 は {"detail":"Not Found"}、405 は {"detail":"Method Not Allowed"} + Allow
-//   - 422 は {"detail":[{"loc","msg","type"}]}。入力の値は返さない（main.py の invalid_input）
+//   - 422 は {"detail":[{"loc","msg","type"}]}。入力の値は返さない
 //   - 500 は {"detail":{"code":"internal_error","message":固定の文}}（CORS の外側で作られるので、Vary も Allow-Origin も付かない）
 //   - エラー本文は固定の文。例外の文字列・パス・接続先を応答にもログにも出さない
 //   - 処理の中の失敗は panic（*apiError・*httpError・dbError）で投げ、route が受けて応答にする（Python の例外と同じ）

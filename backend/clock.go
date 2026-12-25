@@ -1,6 +1,6 @@
 package main
 
-// 時刻の入口（backend/app/clock.py の移植）。時刻を使う所は、すべてここ（utcNow / localNow）を呼ぶ。テストは freezeClock で差し替える。
+// 時刻の入口。時刻を使う所は、すべてここ（utcNow / localNow）を呼ぶ。テストは freezeClock で差し替える。
 //   - 保存・期限の比較は UTC（utcNow）。営業時間・定休日・期間・営業日は、店のあるローカル時刻（localNow）
 //   - ローカル時刻は、環境変数 LOCAL_UTC_OFFSET_HOURS（既定 9。整数）で決める
 

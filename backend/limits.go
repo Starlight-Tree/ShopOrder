@@ -1,6 +1,6 @@
 package main
 
-// 設計の既定の数字（docs/order-flow.md・docs/api.md）。実測ではなく、設計で決めた値（backend/app/limits.py の移植）。
+// 設計の既定の数字（docs/order-flow.md・docs/api.md）。実測ではなく、設計で決めた値。
 
 import "time"
 

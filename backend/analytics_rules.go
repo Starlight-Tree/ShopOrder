@@ -1,6 +1,6 @@
 package main
 
-// 分析の決まり（DB に触れない純粋な関数と定数）。定義の正本は docs/metrics.md。閾値は設計の既定で、実測ではない（backend/app/analytics_rules.py の移植）。
+// 分析の決まり（DB に触れない純粋な関数と定数）。定義の正本は docs/metrics.md。閾値は設計の既定で、実測ではない。
 
 import (
 	"regexp"

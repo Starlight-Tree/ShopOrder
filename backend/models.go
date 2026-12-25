@@ -1,6 +1,6 @@
 package main
 
-// 応答の形（backend/app/schemas.py の移植）。項目の順は pydantic のモデルと同じ（FastAPI の response_model が、この順で出す）。
+// 応答の形。項目の順は pydantic のモデルと同じ（FastAPI の response_model が、この順で出す）。
 // null になりうる項目はポインター。配列は、空でも [] で出す（nil にしない）。
 
 type storeOut struct {

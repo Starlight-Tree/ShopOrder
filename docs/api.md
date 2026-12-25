@@ -102,7 +102,7 @@
 - `GET /api/staff/orders` で、店つきのスタッフが他店の `store_id` を指すと 404。店長（店なし）は `store_id` 省略で全店。`status` に未知の値があれば 422 `invalid_status`。配達員（`courier`）は注文・在庫の API を使えない（403 `forbidden`。配達員の API は、下の「配達員（role = courier）」）。
 - `DELETE /api/cart` は、品を空にして**店の選択は残す**。空にした `Cart` を 200 で返す。
 - `POST /api/orders` の同じキー・同じ本文の再送は、**保存した最初の応答ではなく、その注文の今の状態**を 200 で返す（支払い後に再送しても、古い `placed` を返さないため）。
-- スタッフの `cancel` は `paid` / `accepted` / `preparing` / `ready` から（`placed` は支払い前で、店は見ないので 409）。顧客の取消しの理由は固定の `customer_request`、期限切れは `payment_timeout`、拒否は `payment_declined`（`cancel_reason` と `events[].reason`）。
+- スタッフの `cancel` は `paid` / `accepted` / `preparing` / `ready` と、宅配の `assigned` / `delivery_failed` から（`placed` は支払い前で、店は見ないので 409）。顧客の取消しの理由は固定の `customer_request`、期限切れは `payment_timeout`、拒否は `payment_declined`（`cancel_reason` と `events[].reason`）。
 - 追加のエラー `code`: `unauthorized`(401) / `forbidden`(403) / `store_not_found`・`variant_not_found`・`proposal_not_found`(404) / `too_many_lines`・`invalid_delta`・`reason_required`・`store_required`・`invalid_status`(422) / `idempotency_in_progress`・`insufficient_stock`(409) / `internal_error`(500)。本文はいつも固定の文。
 - 受付の状態は `placed` `paid` `accepted` `preparing` `ready` `completed` `cancelled` の 7 つ。宅配の注文では、これに宅配の状態が増える（下の「宅配（P2）」）。
 

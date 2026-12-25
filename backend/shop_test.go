@@ -1,6 +1,6 @@
 package main
 
-// API を通して試すための道具（backend/tests/helpers.py・chat_helpers.py の移植）。サーバーは、同じプロセスの中で動かす（httptest）。DB の確認と準備だけ、直接読み書きする。
+// API を通して試すための道具。サーバーは、同じプロセスの中で動かす（httptest）。DB の確認と準備だけ、直接読み書きする。
 
 import (
 	"bytes"

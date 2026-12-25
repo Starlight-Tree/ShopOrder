@@ -1,6 +1,6 @@
 package main
 
-// seed_data.go は backend/app/seed_demo.py のデータ（店・メニュー・在庫・宅配）を Go に写したもの（gen_seed_data.py で生成。手で直さない）。
+// ダミーデータの表（店・メニュー・在庫・宅配）。seed.go が DB に入れる。店・メニュー・価格・宅配の値の正本は docs/world.md。
 
 type seedArea struct {
 	code int

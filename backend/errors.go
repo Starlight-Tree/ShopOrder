@@ -1,6 +1,6 @@
 package main
 
-// API のエラー（backend/app/errors.py の移植）。本文は固定の文（例外の文字列・パス・SQL を含めない）。
+// API のエラー。本文は固定の文（例外の文字列・パス・SQL を含めない）。
 // 形は {"detail": {"code", "message", ...}}（docs/api.md）。
 
 import (

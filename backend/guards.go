@@ -1,6 +1,6 @@
 package main
 
-// テストが DB を作り直す（DROP DATABASE → CREATE）前の、対象の検査（backend/tests/guards.py の移植）。
+// テストが DB を作り直す（DROP DATABASE → CREATE）前の、対象の検査。
 //
 // TEST_DATABASE_URL を開発用の DB（db）や本番へ向け間違えても、消さないための最後の砦。
 // 通すのは、使い捨てのサーバーのホスト名と、テスト用の DB 名だけ（どちらも完全一致）。
