@@ -100,18 +100,32 @@ func serveAt(addr string) int {
 	defer pool.Close()
 
 	srv := &http.Server{Addr: addr, Handler: newServer(logf), ReadHeaderTimeout: 10 * time.Second}
-	go func() {
-		<-ctx.Done()
-		shutdown, done := context.WithTimeout(context.Background(), 10*time.Second)
-		defer done()
-		_ = srv.Shutdown(shutdown)
-	}()
 	logf("listening on %s", addr)
-	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+	if err := serveUntilDone(ctx, srv); err != nil {
 		logf("サーバーが止まりました (%T)", err)
 		return 1
 	}
 	return 0
+}
+
+// serveUntilDone は ctx が終わるまで待ち受け、処理中の要求が終わるのを待って（最大 10 秒）戻る。
+// ListenAndServe は、Shutdown を呼ぶとすぐ戻る。Shutdown の終わりを待たないと、呼ぶ側が処理の途中で DB を閉じる。
+func serveUntilDone(ctx context.Context, srv *http.Server) error {
+	stopped := make(chan struct{})
+	go func() {
+		defer close(stopped)
+		<-ctx.Done()
+		shutdown, done := context.WithTimeout(context.Background(), 10*time.Second)
+		defer done()
+		if err := srv.Shutdown(shutdown); err != nil {
+			logf("処理中の要求を待ちきれませんでした (%T)", err)
+		}
+	}()
+	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	<-stopped
+	return nil
 }
 
 // safeDatabaseURL は DATABASE_URL（未設定は設定エラー。値は出さない）。
