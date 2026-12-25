@@ -104,10 +104,11 @@ export function eventTimes(events: readonly Pick<OrderEvent, 'to_status' | 'at'>
   return out;
 }
 
+// API（backend/orders.go の cancelOrder）が付ける code と同じにする
 const CANCEL_REASON: Record<string, string> = {
   payment_declined: 'お支払いに失敗したため',
-  reservation_expired: 'お支払いの期限が切れたため',
-  customer_cancelled: 'お客様のご希望による取消し',
+  payment_timeout: 'お支払いの期限が切れたため',
+  customer_request: 'お客様のご希望による取消し',
   customer: 'お客様のご希望による取消し',
 };
 

@@ -128,6 +128,8 @@ describe('注文の状態 → 進み', () => {
   });
   it('取消しの理由: 既知の code は固定の文、未知の code は出さない、店が書いた文はそのまま', () => {
     expect(cancelReasonText('payment_declined')).toBe('お支払いに失敗したため');
+    expect(cancelReasonText('payment_timeout')).toBe('お支払いの期限が切れたため');
+    expect(cancelReasonText('customer_request')).toBe('お客様のご希望による取消し');
     expect(cancelReasonText('some_internal_code')).toBeNull();
     expect(cancelReasonText('材料が切れたため')).toBe('材料が切れたため');
     expect(cancelReasonText(null)).toBeNull();
