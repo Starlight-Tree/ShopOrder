@@ -30,6 +30,7 @@ var (
 	templateOnce sync.Once
 	templateErr  error
 	dbCounter    atomic.Int64
+	testDBURL    string // 今のテストの DB
 )
 
 func adminURL(t *testing.T) string {
@@ -102,6 +103,7 @@ func buildTemplate(t *testing.T, admin string) error {
 }
 
 // newTestDB はテストごとの DB（テンプレートの複製）を開いて、dbPool に結ぶ。終わりに閉じて消す。
+// 接続は、本物のアプリと同じ DB ロール（shop_order_app）。表の所有者でないとできない準備・検査は、asOwner に切り替える。
 func newTestDB(t *testing.T) {
 	t.Helper()
 	admin := adminURL(t)
@@ -124,15 +126,27 @@ func newTestDB(t *testing.T) {
 		t.Fatalf("DB を複製できません: %v", err)
 	}
 	url, _ := urlWithDatabase(admin, name)
-	pool, err := openPool(ctx, url, 8)
+	t.Setenv("DB_ROLE", appRole)
+	pool, err := openAppPool(ctx, url, 8)
 	if err != nil {
 		t.Fatal(err)
 	}
-	dbPool = pool
+	dbPool, testDBURL = pool, url
 	t.Cleanup(func() {
 		pool.Close()
 		dbPool = nil
 		_, _ = conn.Exec(ctx, fmt.Sprintf(`DROP DATABASE IF EXISTS "%s" WITH (FORCE)`, name))
 		conn.Close(ctx)
 	})
+}
+
+// asOwner は、このテストの残りの dbPool を、表の所有者の接続に替える（seed・分析の集計・トリガーの検査）。
+func asOwner(t *testing.T) {
+	t.Helper()
+	pool, err := openPool(context.Background(), testDBURL, 8)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dbPool = pool
+	t.Cleanup(pool.Close)
 }

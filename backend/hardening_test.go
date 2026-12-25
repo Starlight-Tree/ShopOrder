@@ -422,6 +422,7 @@ func execAll(t *testing.T, ctx context.Context, conn *pgx.Conn, sqls ...string) 
 
 func TestLedgerRowsCannotBeUpdatedOrDeleted(t *testing.T) {
 	newTestDB(t)
+	asOwner(t) // ロールの権限ではなく、トリガーが止めることを見る（権限は role_test.go）
 	ctx := context.Background()
 	url := os.Getenv("DATABASE_URL")
 	_ = url
@@ -480,6 +481,7 @@ func TestLedgerRowsCannotBeUpdatedOrDeleted(t *testing.T) {
 
 func TestSeedRerunKeepsStockAndResetRebuilds(t *testing.T) {
 	newTestDB(t)
+	asOwner(t)
 	count := func(table string) int {
 		return inTx(func(tx *tx) int { return tx.one("SELECT count(*) AS n FROM " + table).i("n") })
 	}
@@ -531,6 +533,7 @@ func TestSeedResetWorksAfterChatWasUsed(t *testing.T) {
 			t.Fatalf("--reset が失敗した: SQLSTATE %s", pgCode(rec))
 		}
 	}()
+	asOwner(t)
 	if _, err := seedDemo(seedOptions{reset: true}); err != nil {
 		t.Fatal(err)
 	}
@@ -646,6 +649,7 @@ func TestConcurrentCancelAndOrderKeepTheLedgerConsistent(t *testing.T) {
 // 住所を選ぶ操作が、同じ住所の削除を待ったときは、削除のあとの状態（住所が無い）で答える。
 func TestSelectingAnAddressThatIsBeingDeletedIsNotFound(t *testing.T) {
 	s := newShop(t)
+	asOwner(t) // ほかの接続の待ちの状態（pg_stat_activity）は、アプリのロールでは見えない
 	h := s.user()
 	addr := s.must("POST", "/api/addresses", h, map[string]any{"label": "自宅", "area_code": 1, "line": "アルカ市居住区1-4-2"}, 201)
 	s.must("PUT", "/api/cart", h, map[string]any{"store_id": s.storeID("residential-main"), "fulfillment": "delivery"}, 200)
@@ -762,6 +766,7 @@ func TestWorkerRunOnceRestoresExpiredAndSweeps(t *testing.T) {
 
 func TestAnalyticsBuildIsIdempotentAndRekeyIsRequired(t *testing.T) {
 	newTestDB(t)
+	asOwner(t)
 	freezeClock(&goldenNow)
 	today := dateOf(goldenNow.Add(9 * time.Hour))
 	key := []byte("unit-test-pseudonym-key-0123456789")

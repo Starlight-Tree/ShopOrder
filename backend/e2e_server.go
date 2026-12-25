@@ -54,7 +54,7 @@ func e2eServerMain() int {
 	}
 	for k, v := range map[string]string{
 		"DATABASE_URL": url, "DEMO_DATA": "allow", "DEMO_STAFF_PASSWORD": e2eStaffPassword, "APP_ENV": "test", "AUTH_MODE": "dev",
-		"ORDER_HOURS_CHECK": "off", "LOCAL_UTC_OFFSET_HOURS": "9", "CORS_ORIGINS": webOrigin, "TRUSTED_PROXY_HOPS": "1",
+		"ORDER_HOURS_CHECK": "off", "LOCAL_UTC_OFFSET_HOURS": "9", "CORS_ORIGINS": webOrigin, "TRUSTED_PROXY_HOPS": "1", "DB_ROLE": appRole,
 	} {
 		os.Setenv(k, v)
 	}

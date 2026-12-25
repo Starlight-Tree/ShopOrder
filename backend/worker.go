@@ -42,14 +42,14 @@ func workerMain() int {
 		logf("設定エラー: %v", err)
 		return 1
 	}
-	if err := checkSettings(func() { reconcileHour(); localUTCOffsetHours(); idempotencySweep() }); err != nil {
+	if err := checkSettings(func() { reconcileHour(); localUTCOffsetHours(); idempotencySweep(); dbRole() }); err != nil {
 		logf("設定エラー: %v", err)
 		return 1
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	startCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
-	pool, err := openPool(startCtx, url, 2)
+	pool, err := openAppPool(startCtx, url, 2)
 	cancel()
 	if err != nil {
 		logf("DB に接続できません (%T)", err)

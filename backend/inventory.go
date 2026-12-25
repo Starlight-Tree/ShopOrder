@@ -272,9 +272,13 @@ func reconcileMain() (code int) {
 		logf("設定エラー: %v", err)
 		return 1
 	}
+	if err := checkSettings(func() { dbRole() }); err != nil {
+		logf("設定エラー: %v", err)
+		return 1
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	pool, err := openPool(ctx, url, 1)
+	pool, err := openAppPool(ctx, url, 1)
 	if err != nil {
 		logf("DB に接続できません (%T)", err)
 		return 1

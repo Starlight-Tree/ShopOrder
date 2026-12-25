@@ -34,6 +34,8 @@ var migrationSource fs.FS = migrationsFS
 
 const migrationLockKey = 7_204_002
 
+const appRole = "shop_order_app" // 0012 が作る、アプリ用の DB ロール
+
 var (
 	migrationFile      = regexp.MustCompile(`^(\d{4})_[a-z0-9_]+\.sql$`)
 	migrationForbidden = regexp.MustCompile(`(?i)\b(DROP|TRUNCATE)\b`)

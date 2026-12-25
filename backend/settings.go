@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math/big"
 	"os"
+	"regexp"
 	"strings"
 	"unicode"
 )
@@ -132,6 +133,17 @@ func reconcileHour() int {
 
 // idempotencySweep は、保持期間を過ぎた冪等キーを worker が消すか。既定は off（消すと、そのキーの再送に同じ注文を返せなくなる）。
 func idempotencySweep() bool { return envOnOff("IDEMPOTENCY_SWEEP", "off") }
+
+var dbRoleName = regexp.MustCompile(`^[a-z_][a-z0-9_]{0,62}$`)
+
+// dbRole は、アプリの接続が切り替わる DB ロール（0012 の shop_order_app）。未設定・空なら、接続したユーザーのまま。
+func dbRole() string {
+	v := envGet("DB_ROLE", "")
+	if v != "" && !dbRoleName.MatchString(v) {
+		settingsFail("DB_ROLE は、小文字の英数字と _ のロール名にしてください")
+	}
+	return v
+}
 
 // checkSettings は、f（設定の読み取り）の設定ミスを error にする。
 func checkSettings(f func()) (err error) {

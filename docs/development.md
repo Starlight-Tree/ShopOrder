@@ -66,6 +66,8 @@ mv backups/shoporder.dump.new backups/shoporder.dump
 docker compose run --rm --build migrate     # --build: マイグレーションを足したあとは、イメージを作り直す
 ```
 
+API と worker は、台帳を書き換えられない DB ロール `shop_order_app` で動く（[data-model.md](data-model.md)「DB のロール」）。**0012 を適用していない DB には接続できず、起動しない。** コードを新しくしたら、`up --build` の前に、上の `migrate` を流す。
+
 `docker compose run --rm migrate migrate --status` と `--dry-run` は、DB を変えずに状態を見る。`backups/` は Git の管理外。
 
 ## ダミーデータ

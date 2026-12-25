@@ -25,7 +25,17 @@ type dbError struct{ err error }
 
 func (e dbError) Error() string { return e.err.Error() }
 
+// openPool は、接続したユーザー（表の所有者）のまま使う接続プール。マイグレーションのあとの seed・分析の集計・テストの準備用。
 func openPool(ctx context.Context, url string, maxConns int) (*pgxpool.Pool, error) {
+	return openPoolAs(ctx, url, maxConns, "")
+}
+
+// openAppPool は、アプリ（API・worker・照合）の接続プール。DB_ROLE があれば、そのロール（台帳を書き換えられない shop_order_app。0012）に切り替えて使う。
+func openAppPool(ctx context.Context, url string, maxConns int) (*pgxpool.Pool, error) {
+	return openPoolAs(ctx, url, maxConns, dbRole())
+}
+
+func openPoolAs(ctx context.Context, url string, maxConns int, role string) (*pgxpool.Pool, error) {
 	cfg, err := pgxpool.ParseConfig(url)
 	if err != nil {
 		return nil, fmt.Errorf("DATABASE_URL を読めません (%T)", err) // 例外の文字列には接続先が入りうる。型だけ
@@ -34,6 +44,9 @@ func openPool(ctx context.Context, url string, maxConns int) (*pgxpool.Pool, err
 	cfg.ConnConfig.ConnectTimeout = 15 * time.Second
 	cfg.MaxConns = int32(maxConns)
 	cfg.MinConns = 1
+	if role != "" {
+		cfg.ConnConfig.RuntimeParams["role"] = role // 接続を始めるときの設定なので、RESET ROLE でも元のユーザーには戻らない
+	}
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("DB の接続プールを作れませんでした (%T)", err)

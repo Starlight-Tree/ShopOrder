@@ -76,6 +76,8 @@ services:
     # 引数なしは API の起動（イメージの ENTRYPOINT が /api）。コードを変えたら `docker compose up -d --build api`（Python のときの --reload は無い）
     environment:
       DATABASE_URL: *database_url
+      # 台帳を書き換えられない DB ロール（マイグレーション 0012 が作る）に切り替えて動く。0012 を適用していない DB には接続できない（先に migrate）
+      DB_ROLE: &app_role shop_order_app
       CORS_ORIGINS: "http://localhost:3400"
       # 差し替え口。既定はすべて模擬（docs/decisions/0005）。本物への切り替えは、承認を得てから .env（Git 管理外）に書く
       PAYMENT_PROVIDER: "${PAYMENT_PROVIDER:-mock}"
@@ -119,6 +121,7 @@ services:
     command: ["worker"]
     environment:
       DATABASE_URL: *database_url
+      DB_ROLE: *app_role
       PAYMENT_PROVIDER: "${PAYMENT_PROVIDER:-mock}"
       LOCAL_UTC_OFFSET_HOURS: "${LOCAL_UTC_OFFSET_HOURS:-9}"
       # 在庫の台帳と残高を、1 日 1 回照合する時（店のローカル時刻の 0〜23。off で流さない）。食い違いは、直さずにログへ出す

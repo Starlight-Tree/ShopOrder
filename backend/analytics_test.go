@@ -137,6 +137,7 @@ func TestHiddenCustomerCountsCannotBeRecovered(t *testing.T) {
 // コホートの人数も、合計（= 顧客の数）からの引き算で戻せないようにする。
 func TestASmallCohortIsNotHiddenAlone(t *testing.T) {
 	newTestDB(t)
+	asOwner(t) // 集計の表に書く準備をする
 	freezeClock(&goldenNow)
 	withTx(func(tx *tx) { // 11 月が初回の 19 人のうち 16 人を、10 月が初回だったことにする（残りは 3 人）
 		tx.exec("INSERT INTO analytics.customer_monthly (pseudonym_id, month, orders, spend_lumi) " +
@@ -167,6 +168,7 @@ func TestASmallCohortIsNotHiddenAlone(t *testing.T) {
 // 今の期間に未集計の日があるときは、比べない（売上が足りないまま、減ったように見えるため）。
 func TestSalesAreNotComparedWhenTheCurrentPeriodIsIncomplete(t *testing.T) {
 	newTestDB(t)
+	asOwner(t) // 集計の表に書く準備をする
 	freezeClock(&goldenNow)
 	today, store := dateOnly{2026, 11, 26}, 1
 	sales := func() salesSeriesOut {

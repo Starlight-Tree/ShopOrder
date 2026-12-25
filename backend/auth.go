@@ -36,6 +36,7 @@ func checkStartupAuth() {
 	orderHoursCheck()
 	localUTCOffsetHours()
 	trustedProxyHops()
+	dbRole()
 	if !isDevEnvironment() {
 		if authMode() == "dev" {
 			settingsFail("AUTH_MODE=dev は、APP_ENV=development または test のときだけ使えます")

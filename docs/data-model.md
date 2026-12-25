@@ -79,9 +79,22 @@
 
 `analytics` スキーマに、日次集計表（`daily_store_item_sales`・`daily_store_hourly`・`daily_stock_levels`・`daily_delivery_stats`・`customer_rfm`）と、仮名 ID の対応を置く。詳細は [analytics.md](analytics.md)。
 
+## DB のロール
+
+台帳（`stock_movements`・`order_events`・`loyalty_ledger`）を、アプリの不具合や SQL の混入から守るため、アプリは表の所有者ではないロールで動く（マイグレーション 0012）。
+
+| ロール | 使うもの | できること |
+|---|---|---|
+| 所有者（Compose では `shoporder`） | `migrate`・`seed`・`analytics-build` | すべて |
+| `shop_order_app`（ログイン不可） | API・worker・`reconcile`（環境変数 `DB_ROLE=shop_order_app`） | `public` の表の読み書き。台帳は読むことと足すことだけ（UPDATE・DELETE・TRUNCATE・トリガーの停止はできない）。`analytics` は読むだけで、`customer_pseudonyms` は読めない。`schema_migrations` は触れない |
+
+- 表を足すマイグレーションは、`shop_order_app` への `GRANT` も書く（既定では何も許されない）。忘れると `TestAppRoleCanReachEveryTable` が落ちる。
+- 0012 を流すユーザーには `CREATEROLE` が要る。
+- **限界:** `DB_ROLE` は、所有者の接続のまま権限だけを落とす。その接続で任意の SQL を流せると、`SET ROLE` で所有者に戻れる。本番では、所有者とは別のログインユーザーを作って `GRANT shop_order_app` だけを付け、API・worker の `DATABASE_URL` をそのユーザーにする（パスワードは秘密なので、マイグレーションには書かない）。
+
 ## 制約のまとめ（DB で守る）
 
-- 在庫の `on_hand >= 0` と `reserved <= on_hand`、`stock_movements` は更新・削除しない（トリガーで拒否）。
+- 在庫の `on_hand >= 0` と `reserved <= on_hand`、`stock_movements` は更新・削除しない（トリガーと、上のロールの権限で拒否）。
 - 1 注文に 1 件の配達（`deliveries.order_id UNIQUE`）、1 利用者に 1 つのカート、`orders` の冪等キー。
 - `delivery_slots.booked <= capacity`、`business_date` は NOT NULL。
 - 状態遷移はアプリが表で検査し、`order_events` へ記録する。許されない遷移は 409。

@@ -89,7 +89,7 @@ func serveAt(addr string) int {
 		return 1
 	}
 	startCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
-	pool, err := openPool(startCtx, url, dbPoolMax())
+	pool, err := openAppPool(startCtx, url, dbPoolMax())
 	if err == nil {
 		err = pool.Ping(startCtx)
 	}
