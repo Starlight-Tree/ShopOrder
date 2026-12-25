@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # 検査の入口。CI（.github/workflows/ci.yml）に近い検査を、ローカルで 1 コマンドで流す（JobNavi の scripts/verify.sh を小さくしたもの）。
 #
-#   scripts/verify.sh [backend|frontend|lint|all]...     （引数なし = all。複数指定できる）
+#   scripts/verify.sh [backend|frontend|e2e|lint|all]...     （引数なし = all。複数指定できる）
 #
 # 段（CI のジョブとの対応）:
 #   backend   CI の backend ジョブ。gofmt・go vet・`go test -race -count=1 -v ./...` と、スキップが 1 件でもあれば落とす検査
 #   frontend  CI の frontend ジョブ。npm test → build → typecheck（この順。typecheck は build の後）
+#   e2e       CI の e2e ジョブ。実ブラウザー（Chromium）での通し（npm run test:e2e）。API（8401）と画面（3401）を自分で立てて、終わると止める
 #   lint      版の整合（scripts/check-versions.sh）と、docker-compose.yml の構文検査（.env は読まない）
 #
 # CI と違う点（合格しても「CI と同じ」とは言えない）:
@@ -15,11 +16,12 @@
 #   - actionlint・zizmor（ワークフローの検査）は、まだ入れていない。
 #
 # 環境変数:
-#   TEST_DATABASE_URL  backend に必須（使い捨ての Postgres 17。DROP DATABASE IF EXISTS → CREATE をするので、テスト用のサーバーに向ける）。
+#   TEST_DATABASE_URL  backend・e2e に必須（使い捨ての Postgres 17。DROP DATABASE IF EXISTS → CREATE をするので、テスト用のサーバーに向ける）。
 #                      ホストが localhost / 127.0.0.1 / ::1 でなければ流さない。使い捨てのサーバーなら、
 #                      VERIFY_ALLOW_REMOTE_DB にそのホスト名を入れる（完全一致。開発コンテナは test-db。1 などの「全部許す」値は効かない）
 #   GO                 go の実行ファイル（既定は PATH の go）
 #
+# 段は、いつも順に流す。frontend と e2e は同じ frontend/.next にビルドするので、同時には流せない（別の端末で流していたら、frontend/scripts/next-lock.mjs が断る）。
 # 流せない段は「未実行」と出す。合格とは数えない。失敗しても残りの段は流し、最後にまとめて出す。
 # 終了コード: 0 = すべて実行して合格 / 1 = 失敗あり / 2 = 失敗は無いが未実行がある / 64 = 引数の誤り
 set -uo pipefail
@@ -30,9 +32,9 @@ cd "$root"
 groups=()
 for a in "$@"; do
   case "$a" in
-    backend | frontend | lint | all) groups+=("$a") ;;
+    backend | frontend | e2e | lint | all) groups+=("$a") ;;
     -h | --help) sed -n '2,/^set -uo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 0 ;;
-    *) printf '不明な引数: %s（backend|frontend|lint|all）\n' "$a" >&2; exit 64 ;;
+    *) printf '不明な引数: %s（backend|frontend|e2e|lint|all）\n' "$a" >&2; exit 64 ;;
   esac
 done
 [[ ${#groups[@]} -gt 0 ]] || groups=(all)
@@ -47,16 +49,24 @@ record() { # 段の名前, 終了コード
   if [[ "$2" -eq 0 ]]; then passed+=("$1"); else failed+=("$1"); printf -- '--- %s の出力の末尾 ---\n' "$1"; tail -n 25 "$log"; fi
 }
 
-if wants backend; then
-  go_bin="${GO:-go}"
-  url="${TEST_DATABASE_URL:-}"
+go_bin="${GO:-go}"
+# DB と Go を使う段（backend・e2e）を流せない理由。流せるなら空
+db_blocker() {
+  local url="${TEST_DATABASE_URL:-}" host
   host="$(printf '%s' "$url" | sed -E 's#^[a-z+]+://([^@/]*@)?(\[[^]]*\]|[^:/?]*).*#\2#')"
   if [[ -z "$url" ]]; then
-    skipped+=("backend: TEST_DATABASE_URL が未設定")
+    printf 'TEST_DATABASE_URL が未設定'
   elif ! command -v "$go_bin" >/dev/null 2>&1; then
-    skipped+=("backend: $go_bin が無い（Go を入れる。版は backend/go.mod）")
+    printf '%s が無い（Go を入れる。版は backend/go.mod）' "$go_bin"
   elif [[ "$host" != localhost && "$host" != 127.0.0.1 && "$host" != "[::1]" && ( -z "$host" || "${VERIFY_ALLOW_REMOTE_DB:-}" != "$host" ) ]]; then
-    skipped+=("backend: TEST_DATABASE_URL のホストが localhost ではない（テスト用のサーバー以外へは流さない。使い捨てなら VERIFY_ALLOW_REMOTE_DB にそのホスト名を入れる）")
+    printf 'TEST_DATABASE_URL のホストが localhost ではない（テスト用のサーバー以外へは流さない。使い捨てなら VERIFY_ALLOW_REMOTE_DB にそのホスト名を入れる）'
+  fi
+}
+
+if wants backend; then
+  blocker="$(db_blocker)"
+  if [[ -n "$blocker" ]]; then
+    skipped+=("backend: $blocker")
   else
     (
       cd backend
@@ -79,6 +89,20 @@ if wants frontend; then
   else
     ( cd frontend && CI=true npm test && npm run build && npm run typecheck ) >"$log" 2>&1
     record frontend $?
+  fi
+fi
+
+if wants e2e; then
+  blocker="$(db_blocker)"
+  if [[ -n "$blocker" ]]; then
+    skipped+=("e2e: $blocker")
+  elif [[ ! -x frontend/node_modules/.bin/playwright ]]; then
+    skipped+=("e2e: frontend/node_modules に依存が入っていない（cd frontend && npm ci）")
+  elif ! ( cd frontend && node -e 'process.exit(require("node:fs").existsSync(require("@playwright/test").chromium.executablePath()) ? 0 : 1)' ) >/dev/null 2>&1; then
+    skipped+=("e2e: Chromium が無い（開発コンテナなら bash .devcontainer/install-playwright.sh）")
+  else
+    ( cd frontend && CI=true E2E_API_COMMAND="${E2E_API_COMMAND:-$go_bin run . e2e-server}" npm run test:e2e ) >"$log" 2>&1
+    record e2e $?
   fi
 fi
 

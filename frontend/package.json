@@ -8,11 +8,11 @@
   },
   "scripts": {
     "dev": "NEXT_TELEMETRY_DISABLED=1 next dev",
-    "build": "NEXT_TELEMETRY_DISABLED=1 next build",
+    "build": "NEXT_TELEMETRY_DISABLED=1 node scripts/next-lock.mjs next build",
     "start": "NEXT_TELEMETRY_DISABLED=1 next start",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "node scripts/next-lock.mjs playwright test"
   },
   "dependencies": {
     "@fontsource-variable/noto-sans-jp": "^5.3.2",
