@@ -2,8 +2,7 @@ import Link from 'next/link';
 import type { Address } from '../../lib/contract';
 import { addressChoice } from '../../lib/shop/delivery-view';
 import type { FormAction } from '../../lib/shop/types';
-import { ActionForm } from './ActionForm';
-import { SubmitButton } from './SubmitButton';
+import { ChoiceControl } from './ChoiceControl';
 
 /**
  * 宅配のお届け先の選択（カートの住所。PUT /api/cart）。住所の本文（番地・メモ）は出さず、ラベルとエリアだけ。
@@ -35,20 +34,18 @@ export function AddressPicker({ addresses, selectedId, served, action }: { addre
                     </p>
                   )}
                 </div>
-                {a.id === selectedId ? (
-                  <span className="shop-tag-ok">選択中</span>
-                ) : choice.selectable ? (
-                  <ActionForm action={action} className="shop-choice-form">
-                    <input type="hidden" name="address_id" value={a.id} />
-                    <SubmitButton kind="secondary" ariaLabel={`${a.label}をお届け先にする`} pendingLabel="選んでいます…">
-                      この住所にする
-                    </SubmitButton>
-                  </ActionForm>
-                ) : (
-                  <button type="button" className="shop-btn shop-btn-secondary" disabled aria-label={`${a.label}は選べません`} aria-describedby={reasonId}>
-                    選べません
-                  </button>
-                )}
+                <ChoiceControl
+                  name={a.label}
+                  selected={a.id === selectedId}
+                  selectable={choice.selectable}
+                  reasonId={reasonId}
+                  action={action}
+                  field="address_id"
+                  value={a.id}
+                  buttonLabel="この住所にする"
+                  buttonAriaLabel={`${a.label}をお届け先にする`}
+                  pendingLabel="選んでいます…"
+                />
               </li>
             );
           })}

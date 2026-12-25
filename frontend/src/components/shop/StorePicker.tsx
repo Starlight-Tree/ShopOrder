@@ -2,8 +2,7 @@ import type { Store } from '../../lib/types';
 import type { FormAction } from '../../lib/shop/types';
 import { groupStoresByArea, storeStatus } from '../../lib/shop/view';
 import { closedLabel } from '../../lib/format';
-import { ActionForm } from './ActionForm';
-import { SubmitButton } from './SubmitButton';
+import { ChoiceControl } from './ChoiceControl';
 
 /**
  * 受け取る店の選択（カートの店。PUT /api/cart）。営業中でない店は、理由つきで選べない。
@@ -31,7 +30,6 @@ export function StorePicker({ stores, selectedId, action }: { stores: Store[]; s
             <ul className="shop-store-list">
               {inArea.map((s) => {
                 const status = storeStatus(s);
-                const isSelected = s.id === selectedId;
                 const reasonId = `store-${s.id}-reason`;
                 return (
                   <li key={s.id} className="shop-store">
@@ -46,20 +44,18 @@ export function StorePicker({ stores, selectedId, action }: { stores: Store[]; s
                         </p>
                       )}
                     </div>
-                    {isSelected ? (
-                      <span className="shop-tag-ok">選択中</span>
-                    ) : status.selectable ? (
-                      <ActionForm action={action} className="shop-store-form">
-                        <input type="hidden" name="store_id" value={s.id} />
-                        <SubmitButton kind="secondary" ariaLabel={`${s.name}を選ぶ`}>
-                          この店にする
-                        </SubmitButton>
-                      </ActionForm>
-                    ) : (
-                      <button type="button" className="shop-btn shop-btn-secondary" disabled aria-label={`${s.name}は選べません`} aria-describedby={reasonId}>
-                        選べません
-                      </button>
-                    )}
+                    <ChoiceControl
+                      name={s.name}
+                      selected={s.id === selectedId}
+                      selectable={status.selectable}
+                      reasonId={reasonId}
+                      action={action}
+                      field="store_id"
+                      value={s.id}
+                      buttonLabel="この店にする"
+                      buttonAriaLabel={`${s.name}を選ぶ`}
+                      formClassName="shop-store-form"
+                    />
                   </li>
                 );
               })}

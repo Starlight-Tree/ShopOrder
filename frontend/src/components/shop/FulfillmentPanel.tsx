@@ -6,10 +6,9 @@ import { FULFILLMENT_LABEL, FULFILLMENTS } from '../../lib/shop/delivery-labels'
 import { feeText, servedAreaCodes, slotLabel } from '../../lib/shop/delivery-view';
 import type { CartPageData } from '../../lib/shop/queries';
 import type { FormAction } from '../../lib/shop/types';
-import { ActionForm } from './ActionForm';
 import { AddressPicker } from './AddressPicker';
+import { ChoiceControl } from './ChoiceControl';
 import { SlotPicker } from './SlotPicker';
-import { SubmitButton } from './SubmitButton';
 
 export type FulfillmentActions = { fulfillment: FormAction; address: FormAction; slot: FormAction };
 
@@ -38,20 +37,18 @@ function Methods({ cart, zones, action }: { cart: Cart; zones: CartPageData['zon
                 </p>
               ) : null}
             </div>
-            {on ? (
-              <span className="shop-tag-ok">選択中</span>
-            ) : reason ? (
-              <button type="button" className="shop-btn shop-btn-secondary" disabled aria-label={`${FULFILLMENT_LABEL[f]}は選べません`} aria-describedby={reasonId}>
-                選べません
-              </button>
-            ) : (
-              <ActionForm action={action} className="shop-choice-form">
-                <input type="hidden" name="fulfillment" value={f} />
-                <SubmitButton kind="secondary" ariaLabel={`受け取り方法を${FULFILLMENT_LABEL[f]}にする`} pendingLabel="切り替えています…">
-                  この方法にする
-                </SubmitButton>
-              </ActionForm>
-            )}
+            <ChoiceControl
+              name={FULFILLMENT_LABEL[f]}
+              selected={on}
+              selectable={reason === null}
+              reasonId={reasonId}
+              action={action}
+              field="fulfillment"
+              value={f}
+              buttonLabel="この方法にする"
+              buttonAriaLabel={`受け取り方法を${FULFILLMENT_LABEL[f]}にする`}
+              pendingLabel="切り替えています…"
+            />
           </li>
         );
       })}
