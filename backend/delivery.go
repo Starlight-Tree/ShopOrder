@@ -402,11 +402,11 @@ func quoteForCart(t *tx, cart row, subtotal int, now time.Time) *resolution {
 func validateSelection(t *tx, storeID int, addressID, slotID *int, now time.Time) {
 	if addressID != nil {
 		address := loadAddress(t, *addressID, true)
-		zoneIDs := storeZoneIDs(t, storeID)
-		var zone row
-		if address != nil {
-			zone = zoneForArea(t, address.i("area_code"))
+		if address == nil { // 行ロックを待つ間に、消された
+			fail(404, "address_not_found")
 		}
+		zoneIDs := storeZoneIDs(t, storeID)
+		zone := zoneForArea(t, address.i("area_code"))
 		if zone != nil && len(zoneIDs) > 0 && !zoneIDs[zone.i("id")] {
 			fail(409, "out_of_zone")
 		}

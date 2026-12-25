@@ -643,6 +643,38 @@ func TestConcurrentCancelAndOrderKeepTheLedgerConsistent(t *testing.T) {
 	}
 }
 
+// 住所を選ぶ操作が、同じ住所の削除を待ったときは、削除のあとの状態（住所が無い）で答える。
+func TestSelectingAnAddressThatIsBeingDeletedIsNotFound(t *testing.T) {
+	s := newShop(t)
+	h := s.user()
+	addr := s.must("POST", "/api/addresses", h, map[string]any{"label": "自宅", "area_code": 1, "line": "アルカ市居住区1-4-2"}, 201)
+	s.must("PUT", "/api/cart", h, map[string]any{"store_id": s.storeID("residential-main"), "fulfillment": "delivery"}, 200)
+	type reply struct {
+		code int
+		body string
+	}
+	done := make(chan reply, 1)
+	withTx(func(tx *tx) {
+		tx.exec("DELETE FROM addresses WHERE id = $1", int(addr["id"].(float64)))
+		go func() {
+			code, b, _ := s.do("PUT", "/api/cart", h, map[string]any{"store_id": s.storeID("residential-main"), "fulfillment": "delivery", "address_id": addr["id"]})
+			done <- reply{code, string(b)}
+		}()
+		for i := 0; ; i++ { // 選ぶ側が、住所の行ロックを待つまで待ってから、削除を commit する
+			if tx.one("SELECT count(*) AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'").i("n") > 0 {
+				break
+			}
+			if i > 500 {
+				t.Fatal("選ぶ側が、ロックを待つはず")
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	})
+	if r := <-done; r.code != 404 || !strings.Contains(r.body, `"code":"address_not_found"`) {
+		t.Errorf("%d %s", r.code, r.body)
+	}
+}
+
 // ---- ログインの制限・掃除・worker ----
 
 func TestStaffLoginIsLimitedPerEmailAndResetsOnSuccess(t *testing.T) {
