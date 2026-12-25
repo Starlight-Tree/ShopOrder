@@ -15,6 +15,9 @@ export const DEV_USER_COOKIE = 'shop_order_dev_user';
 /** API 側の既定の利用者（X-Dev-User が無いとき） */
 export const DEFAULT_DEV_USER = 'demo-customer';
 
+/** 相談（チャット）で、いま開いている会話の ID を入れる Cookie。会話が本人のものかは API が確かめる */
+export const CHAT_THREAD_COOKIE = 'shop_order_chat_thread';
+
 /** 注文画面の再取得の間隔（ミリ秒） */
 export const POLL_INTERVAL_MS = 5000;
 

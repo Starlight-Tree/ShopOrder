@@ -1,6 +1,7 @@
 // 画面のサーバー側から、API を呼ぶ関数。ブラウザーは API を直接呼ばない。
 // 利用者は X-Dev-User（Cookie shop_order_dev_user の値）で渡す。失敗は例外にせず、ApiResult で返す（呼ぶ側が code で文言を選ぶ）。
 import { cache } from 'react';
+import type { ChatThread } from '../../chat/types';
 import type { Address, Cart, CheckoutProposal, Fulfillment, Order, OrderSummary } from '../contract';
 import { apiRequest, type ApiResult } from '../server-api';
 import type { MenuItem, SlotList, Store, Zone } from '../types';
@@ -58,6 +59,14 @@ export const postPay = (ctx: ShopCtx, publicId: string, simulate: 'ok' | 'declin
 
 export const postCancel = (ctx: ShopCtx, publicId: string) =>
   apiRequest<Order>(`/api/orders/${seg(publicId)}/cancel`, { method: 'POST', devUser: ctx.devUser });
+
+// ---- チャット（P3）。発言の送信は、応答を流すので src/chat/relay.ts ----
+
+/** 会話を始める。店は、あとから変えられない */
+export const postChatThread = (ctx: ShopCtx, storeId: number) =>
+  apiRequest<Pick<ChatThread, 'id' | 'store' | 'created_at'>>('/api/chat/threads', { method: 'POST', body: { store_id: storeId }, devUser: ctx.devUser });
+
+export const getChatThread = (ctx: ShopCtx, threadId: string) => apiRequest<ChatThread>(`/api/chat/threads/${seg(threadId)}`, { devUser: ctx.devUser });
 
 // ---- 宅配（P2）: 住所・区画・時間枠 ----
 

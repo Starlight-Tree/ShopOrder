@@ -3,7 +3,7 @@
 // 例外の文面（API のアドレスなど）は画面に出さない。接続できないときは status 0。
 import type { ApiErrorBody } from './contract';
 
-const BASE = (process.env.API_BASE_URL ?? 'http://localhost:8400').replace(/\/+$/, '');
+export const API_BASE = (process.env.API_BASE_URL ?? 'http://localhost:8400').replace(/\/+$/, '');
 
 export type ApiResult<T> = { ok: true; status: number; data: T } | { ok: false; status: number; error: ApiErrorBody };
 
@@ -30,7 +30,7 @@ export async function apiRequest<T>(path: string, opts: RequestOptions = {}): Pr
   if (opts.forwardedFor) headers['X-Forwarded-For'] = opts.forwardedFor;
   let res: Response;
   try {
-    res = await fetch(`${BASE}${path}`, {
+    res = await fetch(`${API_BASE}${path}`, {
       method: opts.method ?? 'GET',
       headers,
       body: opts.body === undefined ? undefined : JSON.stringify(opts.body),

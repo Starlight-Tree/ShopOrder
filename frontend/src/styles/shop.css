@@ -220,6 +220,69 @@
 .shop-order-no strong { color: var(--primary); font-size: 32px; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .shop-order-meta { display: flex; flex-direction: column; min-width: 0; }
 
+/* ---- 相談（チャット。src/chat/） ---- */
+.shop-chat { display: grid; gap: 16px 24px; margin-top: 16px; }
+.shop-chat .shop-panel { margin: 0; }
+.shop-chat-side { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.shop-chat-side p { margin: 0; }
+.shop-chat-store { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
+.shop-chat-side-note { display: none; }
+.shop-chat-main { min-width: 0; }
+.shop-chat-log { display: grid; gap: 20px; }
+.shop-chat-msg { min-width: 0; }
+.shop-chat-msg > p { margin: 0; white-space: pre-line; }
+.shop-chat-who { color: var(--muted); font-size: 13px; font-weight: 600; }
+.shop-chat-msg .shop-panel { margin-top: 12px; }
+.shop-chat-user { justify-self: end; max-width: 85%; padding: 10px 14px; background: var(--tag-bg); color: var(--tag-text); border-radius: var(--radius); }
+.shop-chat-card h2 { margin: 0 0 8px; }
+.shop-chat-card > .muted { margin: 4px 0 0; }
+.shop-chat-card .shop-confirm-form, .shop-chat-card .shop-actions { margin-top: 12px; }
+
+/* 商品のカード */
+.shop-chat-items { list-style: none; margin: 0; padding: 0; }
+.shop-chat-item { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px 14px; padding: 14px 0; border-top: 1px solid var(--border); }
+.shop-chat-item:first-child { padding-top: 0; border-top: 0; }
+.shop-chat-item-plain { grid-template-columns: minmax(0, 1fr); }
+.shop-chat-item .shop-item-thumb { margin: 0; }
+.shop-chat-item h3 { margin: 0; font-size: 17px; color: var(--text); }
+.shop-chat-item .notes { margin: 4px 0 0; }
+.shop-chat-variants { grid-column: 1 / -1; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.shop-chat-variants .shop-btn { width: 100%; min-height: 52px; padding: 6px 8px; flex-wrap: wrap; gap: 0 10px; }
+.shop-chat-reason { grid-column: 1 / -1; margin: 0; }
+
+/* 注文のカード */
+.shop-chat-order { padding: 14px 0; border-top: 1px solid var(--border); }
+.shop-chat-order:first-child { padding-top: 0; border-top: 0; }
+.shop-chat-order-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; }
+.shop-chat-order-head p { margin: 0; }
+.shop-chat-order-head .shop-status-badge { margin-right: 0; }
+.shop-chat-order .shop-lines { margin-top: 12px; }
+
+/* 返事待ち */
+.shop-chat-wait { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+.shop-chat-dots { display: inline-flex; gap: 4px; }
+.shop-chat-dots span { width: 7px; height: 7px; border-radius: 50%; background: var(--shop-line); animation: shop-chat-blink 1.2s infinite both; }
+.shop-chat-dots span:nth-child(2) { animation-delay: 0.2s; }
+.shop-chat-dots span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes shop-chat-blink { 0%, 80%, 100% { opacity: 0.3; } 40% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .shop-chat-dots span { animation: none; } }
+
+/* 失敗 */
+.shop-chat-failed { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 0; padding: 12px 16px; }
+.shop-chat-failed p { flex: 1 1 220px; margin: 0; }
+
+/* 入力欄（画面の下に付いてくる） */
+.shop-chat-composer { position: sticky; bottom: 0; margin-top: 20px; padding: 12px 0; background: var(--bg); border-top: 1px solid var(--border); }
+.shop-chat-field { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.shop-chat-field textarea { flex: 1 1 160px; min-width: 0; min-height: 44px; max-height: 160px; padding: 9px 12px; background: var(--surface); color: var(--text); border: 1px solid var(--shop-line); border-radius: 10px; font: inherit; line-height: 1.5; resize: none; }
+.shop-chat-field textarea:disabled { background: var(--shop-disabled-bg); color: var(--shop-disabled-text); }
+.shop-chat-count { margin: 4px 0 0; font-size: 13px; text-align: right; }
+
+/* 店を選ぶ */
+.shop-chat-areas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 0 32px; }
+.shop-chat-areas .shop-store-area h3 { margin-top: 12px; }
+.shop-chat-areas .shop-store-info { flex-basis: 140px; } /* 狭い画面でも、ボタンを店の右に置く */
+
 @media (min-width: 720px) {
   .shop-steps { grid-template-columns: repeat(var(--steps, 6), minmax(0, 1fr)); }
   .shop-step { flex-direction: column; justify-content: flex-start; gap: 6px; text-align: center; }
@@ -245,4 +308,14 @@
   .shop-variant .shop-btn { padding: 0 12px; }
   .shop-order-link { grid-template-columns: auto minmax(0, 1fr); }
   .shop-order-link .shop-status-badge { grid-column: 1 / -1; justify-self: start; margin-right: 0; }
+}
+
+/* 相談: 広い画面では、店の欄を右に置く */
+@media (min-width: 960px) {
+  .shop-chat { grid-template-columns: minmax(0, 1fr) 280px; align-items: start; }
+  .shop-chat-main { grid-column: 1; grid-row: 1; }
+  .shop-chat-side { grid-column: 2; grid-row: 1; position: sticky; top: 16px; display: block; }
+  .shop-chat-side .shop-btn { width: 100%; margin: 12px 0; }
+  .shop-chat-side-note { display: block; }
+  .shop-chat-variants { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }

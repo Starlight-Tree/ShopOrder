@@ -15,7 +15,9 @@
     "test:e2e": "node scripts/next-lock.mjs playwright test"
   },
   "dependencies": {
+    "@ai-sdk/react": "4.0.132",
     "@fontsource-variable/noto-sans-jp": "^5.3.2",
+    "ai": "7.0.129",
     "next": "^16.4.5",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",

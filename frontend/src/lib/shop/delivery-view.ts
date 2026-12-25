@@ -39,16 +39,16 @@ export function parseDateParam(raw: string | string[] | undefined, options: read
 // ---- 時間枠 ----
 
 /** "13:00〜13:30"。読めなければ空 */
-export function slotRange(slot: Pick<SlotRef, 'starts_at' | 'ends_at'>): string {
-  const from = formatClock(slot.starts_at);
-  const to = formatClock(slot.ends_at);
+export function slotRange(slot: Pick<SlotRef, 'starts_at' | 'ends_at'>, timeZone?: string): string {
+  const from = formatClock(slot.starts_at, timeZone);
+  const to = formatClock(slot.ends_at, timeZone);
   return from && to ? `${from}〜${to}` : '';
 }
 
 /** "11/22（日） 13:00〜13:30"（確認・注文の画面。日付つき） */
-export function slotLabel(slot: Pick<SlotRef, 'starts_at' | 'ends_at'>): string {
-  const day = formatMonthDay(slot.starts_at);
-  const range = slotRange(slot);
+export function slotLabel(slot: Pick<SlotRef, 'starts_at' | 'ends_at'>, timeZone?: string): string {
+  const day = formatMonthDay(slot.starts_at, timeZone);
+  const range = slotRange(slot, timeZone);
   return day && range ? `${day} ${range}` : range;
 }
 

@@ -45,7 +45,7 @@
 ## 構成
 
 ```
-画面（useChat）─ /api/chat（Next の Route Handler。Cookie → 短命 JWT。画面は後）─ Go の API /api/chat/threads/{id}/messages（SSE。UI message stream）
+画面（useChat）─ /api/chat（Next の Route Handler。Cookie → 利用者）─ Go の API /api/chat/threads/{id}/messages（SSE。UI message stream）
                                                                    └ 素の Go のループ（backend/chat_agent.go）:
                                                                       入力ガード → get_cart（自動）→ ChatModel ⇄ ツール → 出力ガード → 保存
                                                                       ChatModel（模擬 / Gemini は P6）  ツール = 上の表（cart.go・orders.go と同じサービス関数）  DB = スレッド・発話・監査
@@ -81,7 +81,7 @@ AI 店員の名前・口調は資料に無い（新設）。来店客向けの�
 
 ## 状態（2026-11-21 に実装。その後の変更に合わせて更新）
 
-**バックエンドと評価を実装した**（`backend/chat_*.go`・`backend/routes_chat.go`・マイグレーション `0007_chat.sql`・評価は `backend/eval_test.go`）。画面（useChat・カードの描画）は、顧客の画面の担当が終わってから別に作る。API の形は [api.md](api.md)「チャット（P3）」、評価の流し方と限界は [evals/README.md](../evals/README.md)。
+**バックエンドと評価を実装した**（`backend/chat_*.go`・`backend/routes_chat.go`・マイグレーション `0007_chat.sql`・評価は `backend/eval_test.go`）。画面は 2026-12-26 に作った（下の「画面」）。API の形は [api.md](api.md)「チャット（P3）」、評価の流し方と限界は [evals/README.md](../evals/README.md)。
 
 **作ったもの**
 
@@ -114,6 +114,16 @@ AI 店員の名前・口調は資料に無い（新設）。来店客向けの�
 | `orders.source` | 確定の許可証（`checkout_proposals.source`。0014）が、画面（`screen`）かチャット（`chat`）かを持ち、確定した注文に写す。0014 より前の注文は、チャット経由でも `screen` のまま |
 | 連絡スレッド（②）の表 | 上の表の「最初から入れ」のうち、`order_messages` は作っていない（連絡スレッドは P5）。配達の状態遷移は `order_events` に入る |
 
-**確認の範囲:** 今の確認は [go-migration.md](go-migration.md)「同じであることの確かめ方」。評価は CI でも流れる（[evals/README.md](../evals/README.md)）。**確認していないこと:** 実モデル（Gemini）での挙動・ツール選択（評価は模擬モデルの配線の確認で、実モデルの代わりにならない）、`docker compose` 越しの結線、複数プロセスの API での負荷、フロントエンドとの結合（まだ無い）。
+**画面（`/chat`「相談」。`frontend/src/chat/`。2026-12-26）**
 
-**まだの点:** 画面（useChat・カード・確定ボタンの描画）、Gemini の実装（P6。承認制）、宅配のツール（宅配の API〔P2〕は実装済み）、worker からの期限切れの削除、実モデルでの評価（承認制）。
+| 点 | 内容 |
+|---|---|
+| 会話の始まり | 店を選ぶと始まる（店は、途中で変えられない）。会話の ID は Cookie（`shop_order_chat_thread`）に入れ、読み直すと続きから出る。本人の会話かは API が毎回確かめる（他人のものは 404 で、店を選ぶ画面に戻る） |
+| 中継 | ブラウザーは `POST /api/chat`（Next の Route Handler。`relay.ts`）だけを呼ぶ。別のサイトからの送信（`Origin` が違う・無い）は 403、形の誤りは 422 で、API を呼ばない。利用者は Cookie から決める。応答の SSE はそのまま流し、「停止」と画面を閉じたときは API の側も止める。API の失敗は `code` だけを返す |
+| 確定ボタン | 確認カードにだけ出す（`ChatCards.tsx` の `ConfirmCard`）。会話の中でいちばん新しい「カートか確認」のカードが確認で、期限の内のときだけ押せる。冪等キーは `chat-<提案の ID>` なので、読み直して押し直しても注文は 1 つ。確定が済んだ確認は「注文済み」と注文番号になる |
+| 商品のボタン | 押すと、その品を 1 つ頼む文（「カフェラテのMをホットで1つ」）を送る。カートを直接は変えない |
+| 会話の終わり | 発言の上限（1 スレッド 60）に達するか、会話が見られなくなったら、入力を止めて「新しい会話」を案内する。前の会話は、保存期間のあとに消える（一覧と削除のボタンは無い） |
+
+**確認の範囲:** 今の確認は [go-migration.md](go-migration.md)「同じであることの確かめ方」。評価は CI でも流れる（[evals/README.md](../evals/README.md)）。**確認していないこと:** 実モデル（Gemini）での挙動・ツール選択（評価は模擬モデルの配線の確認で、実モデルの代わりにならない）、複数プロセスの API での負荷。
+
+**まだの点:** Gemini の実装（P6。承認制）、実モデルでの評価（承認制）。

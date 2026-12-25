@@ -16,7 +16,7 @@
              （API と同じイメージ。予約の期限切れ・掃除・夜間の在庫の照合・模擬の配達進行〔既定は off〕）
 ```
 
-- **API はサーバー側から呼ぶ**（JobNavi と同じ）。ブラウザは API を直接呼ばず、CORS に頼らない。チャットのストリームだけ、Route Handler が中継する（チャットの画面と一緒に作る。まだ無い）。
+- **API はサーバー側から呼ぶ**（JobNavi と同じ）。ブラウザは API を直接呼ばず、CORS に頼らない。チャットのストリームだけ、Route Handler（`POST /api/chat`）が中継する。
 - **ロールは 2 系統。** 顧客は Better Auth（Google）→ 15 分の JWT → API が JWKS で検証（P6。まだ無い）。店のスタッフ（staff・courier・manager）は、API が発行する不透明トークン（`token_hash` だけ保存）を HttpOnly Cookie で持つ。アカウント・セッション・Cookie が別（JobNavi の求職者 / 園と同じ）。開発の既定は `AUTH_MODE=dev`（固定のダミー利用者で入る。本番相当の設定では起動を拒否）。
 - **権限は API の 1 か所の関門で決める。** 利用者・店・ロールはセッションから取り、リクエストの値を信用しない。他人の注文・他店のデータは SQL の `WHERE` に所有者・店の条件を入れ、取得前に絞る（他は 404）。
 - **差し替え口（設定で選ぶ。既定は模擬）:** JobNavi の `Storage` と同じ型。許さない値は設定の誤りとして失敗させ、別の実装へ黙って落とさない（配達と LLM は起動時に検査する）。
@@ -36,7 +36,7 @@
 | マイグレーション | JobNavi の実行器を写す（番号付き SQL・sha256・DROP 禁止・advisory lock）。**0001 から連番**（JobNavi の「既存の初期スキーマとの照合」は、既存の DB が無いので持ち込まない） | 流儀を揃える |
 | 画面 | Next.js 16（App Router）、React 19、TypeScript、Vitest | JobNavi・DocuNavi と同じ |
 | グラフ | Recharts v3 を直接使う（shadcn/ui の Chart は使わない。[analytics.md](analytics.md)「状態」）。ヒートマップとコホート表は HTML の `<table>` + CSS 変数の色 | SVG・CSS 変数でダークに対応。表は読み上げられる（調査: 公式の文書で確認、2026-11-21） |
-| チャットの画面（まだ無い） | `ai` + `@ai-sdk/react` の `useChat`（UI message stream） | DocuNavi と同じ |
+| チャットの画面 | `ai` + `@ai-sdk/react` の `useChat`（UI message stream） | DocuNavi と同じ |
 | チャットのバックエンド | 素の Go のループ（`backend/chat_agent.go`。LangGraph・langchain は使わない）。ガードは DocuNavi の `guardrails.py` を写した（`backend/chat_guardrails.go`） | 短い 1 ターンで終わるので、状態の保存・再開が要らない（[chat.md](chat.md)「構成」）。LLM は `ChatModel` の裏 |
 | テスト | go test（使い捨て Postgres。旧 Python の応答の再生を含む）、Vitest、Playwright（E2E。開発コンテナと CI で流す。[development.md](development.md)） | JobNavi と同じ |
 | 開発環境 | Docker Compose（db・api・frontend・worker。道具は `profile: tools`）、devcontainer、Node 24・Go 1.26 | JobNavi と同じ。ポートは 3400 / 8400 |

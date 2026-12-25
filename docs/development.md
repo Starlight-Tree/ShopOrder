@@ -74,7 +74,7 @@ Compose・Dockerfile・CI のイメージは、`タグ@sha256:…` で固定す�
 
 - `TEST_DATABASE_URL` が指すサーバーでは、テスト用の DB を `DROP DATABASE IF EXISTS` → `CREATE` で作り直す。**使い捨てのサーバーに向ける。** 消す前に、`backend/guards.go` が、ホスト（`test-db`・`localhost`・`127.0.0.1`・`::1` だけ）と DB 名（`shop_order_*` だけ）を完全一致で検査し、外れれば止まる（`e2e-server` も同じ）。無いと、DB を使うテストは飛ばされる（CI は、スキップが 1 件でもあれば落とす）。
 - 使い捨ての Postgres の例: `docker run -d --rm --name shoporder-test-pg -p 127.0.0.1:55432:5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17`（URL は `postgresql://postgres@127.0.0.1:55432/postgres`）。
-- E2E（`frontend/e2e/`、2026-11-22 に導入）の範囲: 店頭受け取りの通し（他店のスタッフに出ない確認つき）、宅配の通し（住所・翌日の時間枠 → 調理 → 配車 → 配達員 → 暗証コード。集荷前は暗証コードが出ない確認つき）、店長の分析（確認の内容は [analytics.md](analytics.md)）。テストごとに顧客の開発用ログイン名（Cookie）を分ける（`e2e/support/accounts.ts`）。`npm run build` と E2E は、どちらも `frontend/.next` を使うので、同時には流せない（`frontend/scripts/next-lock.mjs` が、後から始めた方を断る）。`scripts/verify.sh`（引数なしか `e2e`）にも入っている。直している間は、触れた spec だけを `npm run test:e2e -- e2e/<名前>.e2e.ts` で流す。
+- E2E（`frontend/e2e/`、2026-11-22 に導入）の範囲: 店頭受け取りの通し（他店のスタッフに出ない確認つき）、宅配の通し（住所・翌日の時間枠 → 調理 → 配車 → 配達員 → 暗証コード。集荷前は暗証コードが出ない確認つき）、チャットでの注文（店頭と宅配。「はい」では確定しない・押し直しても注文は 1 つ・他人の会話は開けない・幅 390px）、店長の分析（確認の内容は [analytics.md](analytics.md)）。テストごとに顧客の開発用ログイン名（Cookie）を分ける（`e2e/support/accounts.ts`）。`npm run build` と E2E は、どちらも `frontend/.next` を使うので、同時には流せない（`frontend/scripts/next-lock.mjs` が、後から始めた方を断る）。`scripts/verify.sh`（引数なしか `e2e`）にも入っている。直している間は、触れた spec だけを `npm run test:e2e -- e2e/<名前>.e2e.ts` で流す。
 - E2E のためにイメージへ足したもの: Chromium に要るライブラリーとフォント（`.devcontainer/Dockerfile`。ヘッドレスなので xvfb は入れない）。足した後は、開発コンテナの再ビルドが要る（ホストで行う）。
 - ホストの `node_modules` は、Linux 用のことがある。動かなければ、スクラッチのコピーで `npm ci` して流す（`scripts/verify.sh` の冒頭）。
 

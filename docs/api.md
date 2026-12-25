@@ -409,7 +409,7 @@
 |---|---|
 | `POST /api/chat/threads` `{store_id}` | スレッドを作る。**店は必須で、あとから変えない。** 201 `{id, store: {id, name}, created_at}`。存在しない店は 404 `store_not_found`。余分な項目は 422。1 利用者 1 日 20 スレッドまで（429 `chat_rate_limited`） |
 | `POST /api/chat/threads/{id}/messages` `{content}` | 発話を送り、応答を **SSE**（`text/event-stream`）で受ける（下）。`content` は 1〜500 文字（前後の空白を除く。空は 422）。始める前に、HTTP で: 404（他人の・期限切れ・無いスレッド）・409 `chat_busy`（前の発話を処理中）・409 `chat_thread_full`（1 スレッド 60 発話まで）・429 `chat_rate_limited`（1 利用者 1 日 100 発話まで） |
-| `GET /api/chat/threads/{id}` | 履歴。`{id, store, created_at, messages: [{id, role: "user" \| "assistant", content, cards, created_at}]}`。他人のものは 404（存在しないスレッドと同じ本文）。`cards` は、サーバーがツールの結果から作ったカード（assistant のみ）。**確認カードは期限が切れていることがある**（確定の API が検証する） |
+| `GET /api/chat/threads/{id}` | 履歴。`{id, store, created_at, messages: [{id, role: "user" \| "assistant", content, cards, created_at}]}`。他人のものは 404（存在しないスレッドと同じ本文）。`cards` は、サーバーがツールの結果から作ったカード（assistant のみ）。**確認カードは期限が切れていることがある**（確定の API が検証する）。この会話の確認カードから、もう確定した注文があれば `placed_orders: [{proposal_id, public_id}]` が付く（無ければ項目ごと無い）。見分けるのは冪等キーで、画面は確認カードの確定に `Idempotency-Key: chat-<提案の ID>` を使う |
 | `DELETE /api/chat/threads/{id}` | 自分のスレッドを、発話・ツール呼び出しの記録ごと消す。204。応答を作っている途中は 409 `chat_busy` |
 
 エラーは他と同じ `{"detail": {"code", "message"}}`（固定の文）。追加の `code`: `chat_busy`(409) / `chat_thread_full`(409) / `chat_rate_limited`(429)。
@@ -420,7 +420,7 @@
 
 ### SSE（`POST .../messages` の応答）
 
-ヘッダー: `content-type: text/event-stream`、`x-vercel-ai-ui-message-stream: v1`、`cache-control: no-cache, no-transform`。1 チャンクは `data: <JSON>` の行と空行。イベントが無い間（10 秒ごと）は、コメント行 `: ping`（無視してよい）。最後に `data: [DONE]`。形は AI SDK の UI message stream v1 に寄せた（フロントは、まだ作らない）。
+ヘッダー: `content-type: text/event-stream`、`x-vercel-ai-ui-message-stream: v1`、`cache-control: no-cache, no-transform`。1 チャンクは `data: <JSON>` の行と空行。イベントが無い間（10 秒ごと）は、コメント行 `: ping`（無視してよい）。最後に `data: [DONE]`。形は AI SDK の UI message stream v1 に寄せた（画面は `useChat` で読む）。
 
 ```
 start                  {messageId, messageMetadata: {thread_id}}

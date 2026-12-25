@@ -35,10 +35,17 @@ type chatMessageOut struct {
 }
 
 type chatThreadDetailOut struct {
-	ID        string           `json:"id"`
-	Store     storeRef         `json:"store"`
-	CreatedAt string           `json:"created_at"`
-	Messages  []chatMessageOut `json:"messages"`
+	ID           string           `json:"id"`
+	Store        storeRef         `json:"store"`
+	CreatedAt    string           `json:"created_at"`
+	Messages     []chatMessageOut `json:"messages"`
+	PlacedOrders []chatPlacedOut  `json:"placed_orders,omitempty"` // 無ければ、項目ごと出さない
+}
+
+// chatPlacedOut は、確認カードの提案と、そこから確定した注文。
+type chatPlacedOut struct {
+	ProposalID string `json:"proposal_id"`
+	PublicID   string `json:"public_id"`
 }
 
 func chatCutoff(now time.Time) time.Time {
@@ -89,6 +96,12 @@ func getChatThread(userID int, threadID string) chatThreadDetailOut {
 		out := chatThreadDetailOut{ID: th.s("id"), Store: storeRef{ID: th.i("store_id"), Name: th.s("store_name")}, CreatedAt: isoTime(th.t("created_at")), Messages: []chatMessageOut{}}
 		for _, m := range msgs {
 			out.Messages = append(out.Messages, chatMessageOut{ID: m.i("id"), Role: m.s("role"), Content: m.s("content"), Cards: json.RawMessage(m.s("cards")), CreatedAt: isoTime(m.t("created_at"))})
+		}
+		// 画面は、確認カードの確定に、提案の ID から作った冪等キー（chat-<提案の ID>）を使う（docs/api.md）。それで、もう確定した確認が分かる
+		for _, r := range t.all("SELECT c -> 'proposal' ->> 'id' AS proposal_id, o.public_id FROM chat_messages m CROSS JOIN LATERAL jsonb_array_elements(m.cards) c "+
+			"JOIN orders o ON o.user_id = $2 AND o.idempotency_key = 'chat-' || (c -> 'proposal' ->> 'id') "+
+			"WHERE m.thread_id = $1 AND c ->> 'kind' = 'confirm' ORDER BY o.id", threadID, userID) {
+			out.PlacedOrders = append(out.PlacedOrders, chatPlacedOut{ProposalID: r.s("proposal_id"), PublicID: r.s("public_id")})
 		}
 		return out
 	})
