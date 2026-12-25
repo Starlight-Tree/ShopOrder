@@ -275,11 +275,11 @@
 
 ## 分析（P4）
 
-店長（全店）と店舗スタッフ（自店の売上・在庫）の分析。定義は [metrics.md](metrics.md)、作り方は [analytics.md](analytics.md)。応答は、`analytics` の集計表を読むだけの薄い層（確定した日は日次集計、当日は元データから都度）。**データはすべてダミー。** 画面は `frontend/app/manager`（Cookie `shop_order_staff`。Path は `/manager`）。
+店長（全店）と店舗スタッフ（自店の売上・在庫・宅配）の分析。定義は [metrics.md](metrics.md)、作り方は [analytics.md](analytics.md)。応答は、`analytics` の集計表を読むだけの薄い層（確定した日は日次集計、当日は元データから都度）。**データはすべてダミー。** 画面は `frontend/app/manager`（Cookie `shop_order_staff`。Path は `/manager`）。
 
 **権限**（スタッフのトークン `Authorization: Bearer`。毎回 API が確認する）
 
-| 誰 | 売上・商品・時間帯・在庫・概況 | 顧客（RFM・コホート） |
+| 誰 | 売上・商品・時間帯・在庫・宅配・概況 | 顧客（RFM・コホート） |
 |---|---|---|
 | 全店の店長（`role = manager`・`store_id` なし） | 全店。`?store_id=` で 1 店に絞れる | 見られる |
 | 店舗スタッフ・店に属する店長（`store_id` あり） | **自店だけ**（`store_id` を付けなくても自店。他店を指すと 404 `not_found`） | **403 `forbidden`**（顧客全体の集計で、店に分けられない） |
@@ -359,6 +359,27 @@
 
 - 全店のときは、品目ごとに店をまとめる（残量・消費は合計、残日数・発注点との差は最も厳しい店）。
 
+### 宅配
+
+`GET /api/analytics/delivery?grain=day|week|month&count=&store_id=`
+
+```json
+{ "scope": Scope, "grain": "week", "from": "2026-09-28", "to": "2026-12-20", "delivers": true, "min_sample": 5,
+  "total": {"orders": 1843, "pickup_orders": 1609, "delivery_orders": 234, "delivery_share_pct": 12.7 | null,
+            "delivery_sales_lumi": 379820, "delivery_fee_lumi": 47800,
+            "attempts": 257, "absent": 19, "failed_other": 4, "absence_rate_pct": 7.4 | null,
+            "order_to_door": Duration, "ride": Duration},
+  "points": [{"start": "2026-12-14", "state": "open", "pickup_orders": 181 | null, "delivery_orders": 38 | null, "order_to_door": Duration, "ride": Duration}],
+  "zones": [{"zone_id": 1, "name": "居住区", "delivery_orders": 47, "delivery_sales_lumi": 76030, "attempts": 51, "absent": 4, "failed_other": 0,
+             "absence_rate_pct": 7.8 | null, "order_to_door": Duration, "ride": Duration}],
+  "slots": [{"hour": 10, "capacity": 2496, "booked": 44, "fill_pct": 1.8}] }
+```
+
+- `Duration` は `{"count": 215, "p50_minutes": 80.4 | null, "p90_minutes": 183.1 | null}`。`count` が `min_sample` に満たなければ、`p50_minutes`・`p90_minutes` は null。`order_to_door` は受付から到着まで（当日の枠だけ）、`ride` は出発から到着まで（[metrics.md](metrics.md)「宅配」）。
+- `grain` の既定は `week`（1 日の宅配は数件なので）。`count` の既定と上限、`points[].state` は、売上の推移と同じ。`open` でない点は、件数が null。
+- `delivers` は、範囲の店が宅配をしているか（区画が 1 つでもあるか）。していない店を選ぶと `false` で、`zones` は空。
+- `zones` は、範囲の店が届ける区画の全部（0 件でも出す）。`slots` は、枠のある時だけ。
+
 ### 顧客（全店の店長だけ）
 
 `GET /api/analytics/customers`
@@ -378,7 +399,7 @@
 
 ### 状態（2026-11-21 に実装。その後の変更に合わせて更新）
 
-バックエンド・画面とも実装した。集計は受け取り方法で絞らないので、完了した宅配（P2）の注文も、送料込みで売上に入る（[metrics.md](metrics.md)）。宅配の分析（受け取り方法の比率・配達）は未着手。集計の作成は `api analytics-build`（[metrics.md](metrics.md)）。ダミーの履歴は `DEMO_DATA=allow api seed --reset --history`。**この節のエンドポイントは、API の約束としては新設**（P1 の契約を変えていない）。
+バックエンド・画面とも実装した。集計は受け取り方法で絞らないので、完了した宅配（P2）の注文も、送料込みで売上に入る（[metrics.md](metrics.md)）。宅配の分析（`/api/analytics/delivery`）は、バックエンドだけ（2026-12-26。画面は未着手）。集計の作成は `api analytics-build`（[metrics.md](metrics.md)）。ダミーの履歴は `DEMO_DATA=allow api seed --reset --history`（宅配も入れるときは `--delivery` を足す）。**この節のエンドポイントは、API の約束としては新設**（P1 の契約を変えていない）。
 
 ## チャット（P3）
 

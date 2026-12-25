@@ -28,7 +28,8 @@ const (
 	rfmWindowDays    = 90 // RFM の期間（今日の手前の 90 日）
 )
 
-var dailyTables = []string{"daily_store_summary", "daily_store_item_sales", "daily_store_hourly", "daily_stock_levels", "daily_stock_waste"}
+var dailyTables = []string{"daily_store_summary", "daily_store_item_sales", "daily_store_hourly", "daily_stock_levels", "daily_stock_waste",
+	"daily_delivery_stats", "daily_delivery_slots"}
 var customerTables = []string{"customer_rfm", "customer_monthly"}
 
 // keyChanged は仮名 ID の鍵が、前に集計を作ったときと違う。
@@ -160,6 +161,38 @@ func buildDays(t *tx, start, end dateOnly, offsetHours int, now time.Time) []cou
 		"ON CONFLICT (store_id, business_date, item_id, reason_code) DO UPDATE SET qty = EXCLUDED.qty, built_at = EXCLUDED.built_at",
 		s, e, now, offsetHours, wastePatterns[0].pattern, wastePatterns[1].pattern, wastePatterns[2].pattern)
 	counts = append(counts, countKV{"daily_stock_waste", int(n)})
+
+	// 宅配: 結果（届いた・渡せなかった）は order_events から数える（再配達にすると、deliveries の失敗の時刻と理由は消える）
+	n = t.exec("WITH d AS ("+
+		"  SELECT o.store_id, o.business_date, d.zone_id, o.status = 'completed' AS done, o.total_lumi, o.delivery_fee_lumi, "+
+		"    ((s.starts_at AT TIME ZONE 'UTC') + make_interval(hours => $4::int))::date = o.business_date AS same_day, "+
+		"    EXTRACT(EPOCH FROM d.delivered_at - o.placed_at)::int AS door, EXTRACT(EPOCH FROM d.delivered_at - d.departed_at)::int AS ride, "+
+		"    e.arrived, e.absent, e.failed_other "+
+		"  FROM orders o JOIN deliveries d ON d.order_id = o.id JOIN delivery_slots s ON s.id = d.slot_id "+
+		"  CROSS JOIN LATERAL (SELECT count(*) FILTER (WHERE to_status = 'delivered') AS arrived, "+
+		"    count(*) FILTER (WHERE to_status = 'delivery_failed' AND reason = 'absent') AS absent, "+
+		"    count(*) FILTER (WHERE to_status = 'delivery_failed' AND reason IS DISTINCT FROM 'absent') AS failed_other "+
+		"    FROM order_events WHERE order_id = o.id) e "+
+		"  WHERE o.fulfillment = 'delivery' AND o.business_date BETWEEN $1 AND $2) "+
+		"INSERT INTO analytics.daily_delivery_stats (store_id, business_date, zone_id, zone_name, orders, sales_lumi, fee_lumi, attempts, absent, failed_other, door_seconds, ride_seconds, built_at) "+
+		"SELECT d.store_id, d.business_date, d.zone_id, max(z.name), count(*) FILTER (WHERE d.done), COALESCE(sum(d.total_lumi) FILTER (WHERE d.done), 0), "+
+		"  COALESCE(sum(d.delivery_fee_lumi) FILTER (WHERE d.done), 0), sum(d.arrived + d.absent + d.failed_other), sum(d.absent), sum(d.failed_other), "+
+		"  COALESCE(array_agg(d.door ORDER BY d.door) FILTER (WHERE d.done AND d.same_day), '{}'), COALESCE(array_agg(d.ride ORDER BY d.ride) FILTER (WHERE d.done), '{}'), $3 "+
+		"FROM d JOIN delivery_zones z ON z.id = d.zone_id GROUP BY d.store_id, d.business_date, d.zone_id "+
+		"HAVING bool_or(d.done) OR sum(d.arrived + d.absent + d.failed_other) > 0 "+
+		"ON CONFLICT (store_id, business_date, zone_id) DO UPDATE SET zone_name = EXCLUDED.zone_name, orders = EXCLUDED.orders, sales_lumi = EXCLUDED.sales_lumi, "+
+		"  fee_lumi = EXCLUDED.fee_lumi, attempts = EXCLUDED.attempts, absent = EXCLUDED.absent, failed_other = EXCLUDED.failed_other, "+
+		"  door_seconds = EXCLUDED.door_seconds, ride_seconds = EXCLUDED.ride_seconds, built_at = EXCLUDED.built_at", s, e, now, offsetHours)
+	counts = append(counts, countKV{"daily_delivery_stats", int(n)})
+
+	n = t.exec("INSERT INTO analytics.daily_delivery_slots (store_id, business_date, hour, capacity, booked, built_at) "+
+		"SELECT s.store_id, s.at::date, EXTRACT(HOUR FROM s.at)::int, sum(s.capacity), sum(s.booked), $3 "+
+		"FROM (SELECT store_id, capacity, booked, (starts_at AT TIME ZONE 'UTC') + make_interval(hours => $4::int) AS at FROM delivery_slots) s "+
+		"JOIN analytics.store_days($1, $2) c ON c.store_id = s.store_id AND c.business_date = s.at::date AND c.is_open "+
+		"GROUP BY 1, 2, 3 "+
+		"ON CONFLICT (store_id, business_date, hour) DO UPDATE SET capacity = EXCLUDED.capacity, booked = EXCLUDED.booked, built_at = EXCLUDED.built_at",
+		s, e, now, offsetHours)
+	counts = append(counts, countKV{"daily_delivery_slots", int(n)})
 	return counts
 }
 

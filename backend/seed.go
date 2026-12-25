@@ -5,6 +5,7 @@ package main
 //	DEMO_DATA=allow api seed                      足りないものを入れる（何度流しても同じ。価格・レシピ・スタッフは書き直す。在庫の数は上書きしない）
 //	DEMO_DATA=allow api seed --reset              店・メニュー・在庫・注文・スタッフを消して入れ直す（台帳の削除は、このときだけ許す）
 //	DEMO_DATA=allow api seed --reset --history    上に加えて、過去 90 日のダミーの注文・在庫の台帳と、分析の日次集計（seedhistory.go。--reset と一緒のときだけ）
+//	DEMO_DATA=allow api seed --reset --history --delivery   上の注文の一部を、宅配に変える（seedhistory_delivery.go。--history と一緒のときだけ）
 //
 // 店・営業時間・席は docs/world.md の「店舗（12）」。メニューと価格は「新設」の参考値。資料の事実（店・席・営業時間）と、新設の値（メニュー・価格）を、ここでも混ぜない。
 // 本番の DB には向けない。DEMO_DATA=allow が無いと、実行を拒否する。データの表は seed_data.go（Python のデータから生成した）。
@@ -37,6 +38,7 @@ var resetOrder = []string{
 
 type seedOptions struct {
 	reset, history bool
+	delivery       bool // 履歴の一部を宅配に変える
 	today          *dateOnly
 	asOf           *time.Time
 }
@@ -45,6 +47,9 @@ type seedOptions struct {
 func seedDemo(opts seedOptions) (string, error) {
 	if opts.history && !opts.reset {
 		return "", fmt.Errorf("--history は --reset と一緒に指定してください（履歴は、空にした DB へ入れます）。実行しませんでした。")
+	}
+	if opts.delivery && !opts.history {
+		return "", fmt.Errorf("--delivery は --history と一緒に指定してください（履歴の注文の一部を、宅配に変えます）。実行しませんでした。")
 	}
 	var today dateOnly
 	var asOf time.Time
@@ -99,7 +104,7 @@ func seedDemo(opts seedOptions) (string, error) {
 		seedStaff(t)
 		seedDelivery(t)
 		if opts.history {
-			historyCounts = seedHistory(t, today, asOf)
+			historyCounts = seedHistory(t, today, asOf, opts.delivery)
 		}
 	})
 	out := fmt.Sprintf("店 %d 件・メニュー %d 品・在庫の品目 %d 件・デモのスタッフ %d 人・宅配の区画 %d 件・配達員 %d 人を入れました",
@@ -333,7 +338,7 @@ func seedMain(args []string) int {
 				serr = fmt.Errorf("失敗しました（%s）。SQL の実行でエラーです", panicKind(rec))
 			}
 		}()
-		out, serr = seedDemo(seedOptions{reset: has("--reset"), history: has("--history")})
+		out, serr = seedDemo(seedOptions{reset: has("--reset"), history: has("--history"), delivery: has("--delivery")})
 	}()
 	if serr != nil {
 		fmt.Fprintln(os.Stderr, serr)

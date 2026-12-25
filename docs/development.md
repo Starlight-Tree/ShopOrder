@@ -105,8 +105,9 @@ API と worker は、台帳を書き換えられない DB ロール `shop_order_
 | `docker compose run --rm --build seed` | 足りない店・メニュー・在庫・デモのスタッフ・宅配の区画と配達員を入れる（何度流しても、増えない。価格・レシピ・スタッフは書き直す。**スタッフのパスワードも、既定の値へ戻る**。在庫の数は上書きしない） |
 | `api seed --reset` | 店・メニュー・在庫・注文・スタッフ・チャットを消して入れ直す |
 | `api seed --reset --history` | 上に加えて、過去 90 日のダミーの注文・在庫の台帳と、分析の日次集計を入れる。**店長の画面に過去の推移を出すには、これが要る**（`--reset` と一緒のときだけ） |
+| `api seed --reset --history --delivery` | 上の注文の一部を、宅配に変える（配達・時間枠・不在・再配達つき。`--history` と一緒のときだけ）。**宅配の分析に数字を出すには、これが要る** |
 
-`--reset` を付ける形を Compose から流すときは、`docker compose run --rm seed seed --reset --history` の形になる（`seed` サービスの `command` を上書きする）。**流すと、開発 DB の注文が消える。先に上のバックアップを取る。** 2026-11-21 に実行して確かめた（店 12・メニュー 15・宅配の区画 4・配達員 8 に加え、注文 1,863 件・order_events 10,904 件・顧客 120 人が入った。所要は約 3 秒）。
+`--reset` を付ける形を Compose から流すときは、`docker compose run --rm seed seed --reset --history`（宅配も入れるなら `--delivery` を足す）の形になる（`seed` サービスの `command` を上書きする）。**流すと、開発 DB の注文が消える。先に上のバックアップを取る。** 2026-11-21 に実行して確かめた（店 12・メニュー 15・宅配の区画 4・配達員 8 に加え、注文 1,863 件・order_events 10,904 件・顧客 120 人が入った。所要は約 3 秒）。
 
 デモのスタッフ（各店 `staff-<店の code>@oasis-cafe.example`、店長 `manager@oasis-cafe.example`）のパスワードは、環境変数 `DEMO_STAFF_PASSWORD`（既定 `oasis-demo-pass`。ダミーで、秘密ではない）。Compose の `seed` はこの変数を渡さないので、変えるときは `docker compose run --rm -e DEMO_STAFF_PASSWORD=… seed` のように渡す。
 

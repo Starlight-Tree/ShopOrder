@@ -30,6 +30,7 @@ func (s *server) routesAnalytics() {
 	s.route("/api/analytics/products", on("GET", s.productsH))
 	s.route("/api/analytics/hourly", on("GET", s.hourlyH))
 	s.route("/api/analytics/stock", on("GET", s.analyticsStockH))
+	s.route("/api/analytics/delivery", on("GET", s.analyticsDeliveryH))
 	s.route("/api/analytics/customers", on("GET", s.customersH))
 }
 
@@ -47,10 +48,9 @@ func (s *server) overviewH(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out, nil)
 }
 
-func (s *server) salesH(w http.ResponseWriter, r *http.Request) {
-	staff := orderStaff(r)
-	var v validation
-	grain := "day"
+// queryGrain は集計の単位（grain。省略なら def）と、点の数（count。省略なら単位ごとの既定、多すぎれば単位ごとの上限）。
+func (v *validation) queryGrain(r *http.Request, def string) (string, int) {
+	grain := def
 	if vals, ok := r.URL.Query()["grain"]; ok {
 		if !slices.Contains([]string{"day", "week", "month"}, vals[0]) {
 			v.addQuery("literal_error", "grain", "Input should be 'day', 'week' or 'month'", vals[0])
@@ -58,16 +58,19 @@ func (s *server) salesH(w http.ResponseWriter, r *http.Request) {
 			grain = vals[0]
 		}
 	}
-	countP := intPtr(v.queryInt(r, "count", i64(1), i64(90)))
+	n := countDefault[grain]
+	if p := intPtr(v.queryInt(r, "count", i64(1), i64(90))); p != nil && *p != 0 {
+		n = *p
+	}
+	return grain, min(n, countMax[grain])
+}
+
+func (s *server) salesH(w http.ResponseWriter, r *http.Request) {
+	staff := orderStaff(r)
+	var v validation
+	grain, n := v.queryGrain(r, "day")
 	storeID := v.queryStoreID(r)
 	v.finish(nil)
-	n := countDefault[grain]
-	if countP != nil && *countP != 0 {
-		n = *countP
-	}
-	if n > countMax[grain] {
-		n = countMax[grain]
-	}
 	out := inTx(func(t *tx) salesSeriesOut {
 		sid := analyticsScope(t, staff, storeID)
 		o := analyticsSales(t, sid, analyticsToday(), grain, n)
@@ -121,6 +124,21 @@ func (s *server) analyticsStockH(w http.ResponseWriter, r *http.Request) {
 	out := inTx(func(t *tx) analyticsStockOut {
 		sid := analyticsScope(t, staff, storeID)
 		o := analyticsStock(t, sid, analyticsToday())
+		o.Scope = scopeInfo(t, sid)
+		return o
+	})
+	writeJSON(w, http.StatusOK, out, nil)
+}
+
+func (s *server) analyticsDeliveryH(w http.ResponseWriter, r *http.Request) {
+	staff := orderStaff(r)
+	var v validation
+	grain, n := v.queryGrain(r, "week") // 1 日の宅配は数件なので、所要時間は週で見る
+	storeID := v.queryStoreID(r)
+	v.finish(nil)
+	out := inTx(func(t *tx) analyticsDeliveryOut {
+		sid := analyticsScope(t, staff, storeID)
+		o := analyticsDelivery(t, sid, analyticsToday(), grain, n)
 		o.Scope = scopeInfo(t, sid)
 		return o
 	})

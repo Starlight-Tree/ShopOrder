@@ -23,6 +23,8 @@ const (
 
 	stockUseDays = 14
 	wasteDays    = 30
+
+	deliveryMinSample = 5 // 所要時間の p50・p90 は、これ未満の件数なら出さない（数件の p90 は、いちばん遅い 1 件と同じ）
 )
 
 var (
@@ -223,6 +225,19 @@ func suppressCustomers(grid map[[2]int]int, k int) (segs map[string]*int, cells 
 		}
 	}
 	return segs, cells
+}
+
+// percentile は小さい順の値の p（0〜1）の位置の値。間は直線で補う（PostgreSQL の percentile_cont と同じ）。空なら 0。
+func percentile(sorted []int, p float64) float64 {
+	if len(sorted) == 0 {
+		return 0
+	}
+	at := p * float64(len(sorted)-1)
+	lo := int(at)
+	if lo+1 >= len(sorted) {
+		return float64(sorted[lo])
+	}
+	return float64(sorted[lo]) + (at-float64(lo))*float64(sorted[lo+1]-sorted[lo])
 }
 
 // ---- 期間 ----

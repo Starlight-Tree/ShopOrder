@@ -3,9 +3,10 @@ package main
 // ダミーの履歴（過去 90 日の注文・在庫の台帳）。**すべてダミー。実在の店・人・企業・売上とは関係がない。**
 //
 //	DEMO_DATA=allow api seed --reset --history
+//	DEMO_DATA=allow api seed --reset --history --delivery    注文の一部を宅配に変える（seedhistory_delivery.go）
 //
 //   - 注文の API は通さず、orders・order_items・order_events・payments・stock_reservations・loyalty_ledger・stock_movements へ直接入れる
-//     （placed_at・business_date を過去にする）。status は completed が中心で、少数の cancelled。宅配の分析は P2 の後（今は店頭のみ）
+//     （placed_at・business_date を過去にする）。status は completed が中心で、少数の cancelled。--delivery が無ければ、店頭だけ
 //   - 固定の乱数の種（historySeed）から作る。顧客・日・店ごとに別の乱数を使い、順序に依らない。乱数は Python の random.Random と同じ（pyrandom.go）なので、
 //     Python が作ったダミーと同じ中身になる（ID を除く。三角関数の最後の 1 ビットで、まれに違いうる）
 //   - 顧客 120 人（users。auth_user_id は `dev:hist-NNN`、名前は「ダミー顧客 NNN」）。種類（常連・通い・たまに・離れた人・試しただけの人）と、入会の日で、RFM・コホートが偏らないようにする
@@ -572,6 +573,30 @@ type hOrder struct {
 	oidx     int
 	times    map[string]time.Time
 	pickupNo int
+	subtotal int
+	delivery *hDelivery // 宅配に変えた注文だけ
+}
+
+// outcome は注文の終わり方。届けられずに取り消した宅配は、来店の予定（plan）と違う。
+func (o *hOrder) outcome() string {
+	if o.delivery != nil && o.delivery.cancelled {
+		return "cancel_undelivered"
+	}
+	return o.plan.outcome
+}
+
+func (o *hOrder) deliveryFee() int {
+	if o.delivery == nil {
+		return 0
+	}
+	return o.delivery.fee
+}
+
+// hStep は注文の状態の履歴（order_events）の 1 行。
+type hStep struct {
+	from, to, actorType string
+	actorID, reason     any
+	at                  time.Time
 }
 
 type hMovement struct {
@@ -608,7 +633,8 @@ func historyPublicIDs(count int) []string {
 }
 
 // seedHistory は履歴を入れる。t は、seed が作った直後（--reset で空にした）の接続。戻り値は件数（順序つき）。asOf は、今日の注文をどこまで入れるかの時刻（UTC）。
-func seedHistory(t *tx, today dateOnly, asOf time.Time) []countKV {
+// withDelivery なら、注文の一部を宅配に変える。
+func seedHistory(t *tx, today dateOnly, asOf time.Time, withDelivery bool) []countKV {
 	offset := localUTCOffsetHours()
 	toUTC := func(local time.Time) time.Time { return local.Add(-time.Duration(offset) * time.Hour) }
 	asOfLocal := asOf.UTC().Add(time.Duration(offset) * time.Hour)
@@ -668,6 +694,17 @@ func seedHistory(t *tx, today dateOnly, asOf time.Time) []countKV {
 		userIDs[r.s("auth_user_id")] = r.i("id")
 	}
 	userOf := func(p hPlan) int { return userIDs[fmt.Sprintf("dev:hist-%03d", p.customer)] }
+
+	var deliveries *historyDeliveries
+	if withDelivery {
+		deliveries = newHistoryDeliveries(t, byID, customers, closures, today, asOfLocal)
+	}
+	variantByID := map[int]hVariant{}
+	for _, vs := range variants {
+		for _, v := range vs {
+			variantByID[v.id] = v
+		}
+	}
 
 	// ---- 店ごとに、在庫を時間順に動かしながら、受け付けた注文を決める ----
 	var accepted []*hOrder
@@ -768,6 +805,9 @@ func seedHistory(t *tx, today dateOnly, asOf time.Time) []countKV {
 				}
 				oidx := len(accepted)
 				order := &hOrder{plan: p, need: need, publicID: publicIDs[oidx], oidx: oidx}
+				for _, l := range p.lines {
+					order.subtotal += variantByID[l.variantID].price * l.qty
+				}
 				accepted = append(accepted, order)
 				for i, n := range need {
 					reserved[i] += n
@@ -779,12 +819,17 @@ func seedHistory(t *tx, today dateOnly, asOf time.Time) []countKV {
 					order.times["paid"] = tPaid
 					order.times["accepted"] = tPaid.Add(time.Duration(rng.randint(20, 120)) * time.Second)
 				}
-				var tFollow time.Time
-				var fKind string
 				if p.outcome == "completed" {
 					order.times["preparing"] = order.times["accepted"].Add(time.Duration(rng.randint(30, 120)) * time.Second)
 					order.times["ready"] = order.times["preparing"].Add(time.Duration(rng.randint(3, 8)) * time.Minute)
 					order.times["completed"] = order.times["ready"].Add(time.Duration(rng.randint(1, 5)) * time.Minute)
+				}
+				if deliveries != nil {
+					order.delivery = deliveries.convert(p, store, order.subtotal, order.times)
+				}
+				var tFollow time.Time
+				var fKind string
+				if p.outcome == "completed" {
 					tFollow, fKind = order.times["preparing"], "consume"
 				} else if p.outcome == "cancel_staff" {
 					order.times["cancelled"] = order.times["accepted"].Add(time.Duration(rng.randint(30, 180)) * time.Second)
@@ -868,7 +913,7 @@ func seedHistory(t *tx, today dateOnly, asOf time.Time) []countKV {
 			return rows[i].day.before(rows[j].day)
 		})
 		return rows
-	}(), movements, finalStock, userIDs, staffByStore, variants, toUTC)
+	}(), movements, finalStock, userIDs, staffByStore, variantByID, toUTC, deliveries, byID)
 	n = append(n, countKV{"store_closures", len(temporaryClosures)})
 	key := analyticsPseudonymKey(true) // 開発用の固定の鍵を許すのは、seed のときだけ
 	start := windowStart
@@ -895,13 +940,7 @@ type counterRow struct {
 func dateTime(d dateOnly) time.Time { return d.time() }
 
 func writeHistory(t *tx, accepted []*hOrder, counters []counterRow, movements []hMovement, finalStock map[[2]int]int, userIDs map[string]int,
-	staffByStore map[int]int, variants map[string][]hVariant, toUTC func(time.Time) time.Time) []countKV {
-	variantByID := map[int]hVariant{}
-	for _, vs := range variants {
-		for _, v := range vs {
-			variantByID[v.id] = v
-		}
-	}
+	staffByStore map[int]int, variantByID map[int]hVariant, toUTC func(time.Time) time.Time, deliveries *historyDeliveries, stores map[int]hStore) []countKV {
 	names := map[string]string{}
 	for _, r := range t.all("SELECT code, name FROM menu_items") {
 		names[r.s("code")] = r.s("name")
@@ -915,22 +954,25 @@ func writeHistory(t *tx, accepted []*hOrder, counters []counterRow, movements []
 		need     map[int]int
 	}
 	var reservations []resRow
-	cancelReasons := map[string]string{"cancel_customer": "customer_request", "cancel_declined": "payment_declined", "cancel_timeout": "payment_timeout", "cancel_staff": "材料切れ"}
+	cancelReasons := map[string]string{"cancel_customer": "customer_request", "cancel_declined": "payment_declined", "cancel_timeout": "payment_timeout", "cancel_staff": "材料切れ",
+		"cancel_undelivered": undeliveredReason}
 	for _, o := range accepted { // oidx の順
 		p := o.plan
 		tt := o.times
-		subtotal := 0
-		for _, l := range p.lines {
-			subtotal += variantByID[l.variantID].price * l.qty
+		outcome := o.outcome()
+		total := o.subtotal + o.deliveryFee()
+		fulfillment := "pickup"
+		if o.delivery != nil {
+			fulfillment = "delivery"
 		}
 		status := "cancelled"
-		if p.outcome == "completed" {
+		if outcome == "completed" {
 			status = "completed"
 		}
 		staffID := strconv.Itoa(staffByStore[p.storeID])
 		var cancelReason any
 		if status != "completed" {
-			cancelReason = cancelReasons[p.outcome]
+			cancelReason = cancelReasons[outcome]
 		}
 		uid := userIDs[fmt.Sprintf("dev:hist-%03d", p.customer)]
 		opt := func(key string) any {
@@ -940,7 +982,7 @@ func writeHistory(t *tx, accepted []*hOrder, counters []counterRow, movements []
 			return nil
 		}
 		orderRows = append(orderRows, []any{
-			o.publicID, int32(uid), int32(p.storeID), status, "pickup", int32(o.pickupNo), dateTime(dateOf(p.placed)), int32(subtotal), int32(0), int32(subtotal), "screen", "seed-" + o.publicID,
+			o.publicID, int32(uid), int32(p.storeID), status, fulfillment, int32(o.pickupNo), dateTime(dateOf(p.placed)), int32(o.subtotal), int32(o.deliveryFee()), int32(total), "screen", "seed-" + o.publicID,
 			toUTC(tt["placed"]), opt("paid"), opt("accepted"), opt("ready"), opt("completed"), opt("cancelled"), cancelReason,
 		})
 		for _, l := range sortedLines(p.lines) {
@@ -948,34 +990,36 @@ func writeHistory(t *tx, accepted []*hOrder, counters []counterRow, movements []
 			itemRows = append(itemRows, []any{o.publicID, int32(l.variantID), names[v.itemCode], v.size, v.temperature, int32(v.price), int32(l.qty), int32(v.price * l.qty)})
 		}
 		// 履歴（order_events）。支払いは、いつも system
-		type step struct {
-			from, to, actorType string
-			actorID, reason     any
-			at                  time.Time
-		}
-		steps := []step{{"", "placed", "customer", strconv.Itoa(uid), nil, tt["placed"]}}
+		steps := []hStep{{"", "placed", "customer", strconv.Itoa(uid), nil, tt["placed"]}}
 		var payStatus string
-		switch p.outcome {
-		case "completed":
+		switch outcome {
+		case "completed", "cancel_undelivered":
 			steps = append(steps,
-				step{"placed", "paid", "system", nil, nil, tt["paid"]}, step{"paid", "accepted", "staff", staffID, nil, tt["accepted"]},
-				step{"accepted", "preparing", "staff", staffID, nil, tt["preparing"]}, step{"preparing", "ready", "staff", staffID, nil, tt["ready"]},
-				step{"ready", "completed", "staff", staffID, nil, tt["completed"]})
+				hStep{"placed", "paid", "system", nil, nil, tt["paid"]}, hStep{"paid", "accepted", "staff", staffID, nil, tt["accepted"]},
+				hStep{"accepted", "preparing", "staff", staffID, nil, tt["preparing"]}, hStep{"preparing", "ready", "staff", staffID, nil, tt["ready"]})
+			if o.delivery != nil {
+				steps = append(steps, o.delivery.steps(staffID)...)
+			} else {
+				steps = append(steps, hStep{"ready", "completed", "staff", staffID, nil, tt["completed"]})
+			}
 			payStatus = "paid"
+			if outcome != "completed" {
+				payStatus = "refunded"
+			}
 		case "cancel_staff":
 			steps = append(steps,
-				step{"placed", "paid", "system", nil, nil, tt["paid"]}, step{"paid", "accepted", "staff", staffID, nil, tt["accepted"]},
-				step{"accepted", "cancelled", "staff", staffID, cancelReason, tt["cancelled"]})
+				hStep{"placed", "paid", "system", nil, nil, tt["paid"]}, hStep{"paid", "accepted", "staff", staffID, nil, tt["accepted"]},
+				hStep{"accepted", "cancelled", "staff", staffID, cancelReason, tt["cancelled"]})
 			payStatus = "refunded"
 		default:
 			var actorType string
 			var actorID any
-			if p.outcome == "cancel_customer" {
+			if outcome == "cancel_customer" {
 				actorType, actorID = "customer", strconv.Itoa(uid)
 			} else {
 				actorType = "system"
 			}
-			steps = append(steps, step{"placed", "cancelled", actorType, actorID, cancelReason, tt["cancelled"]})
+			steps = append(steps, hStep{"placed", "cancelled", actorType, actorID, cancelReason, tt["cancelled"]})
 			payStatus = "failed"
 		}
 		for _, s := range steps {
@@ -991,11 +1035,11 @@ func writeHistory(t *tx, accepted []*hOrder, counters []counterRow, movements []
 		} else if v, ok := tt["cancelled"]; ok {
 			upd = v
 		}
-		paymentRows = append(paymentRows, []any{o.publicID, "mock", payStatus, int32(subtotal), toUTC(tt["placed"]), toUTC(upd)})
+		paymentRows = append(paymentRows, []any{o.publicID, "mock", payStatus, int32(total), toUTC(tt["placed"]), toUTC(upd)})
 		resStatus := "released"
-		if p.outcome == "completed" {
+		if outcome == "completed" || outcome == "cancel_undelivered" { // 渡せなかった宅配も、材料は使っている
 			resStatus = "consumed"
-		} else if p.outcome == "cancel_timeout" {
+		} else if outcome == "cancel_timeout" {
 			resStatus = "expired"
 		}
 		end, ok := tt["completed"]
@@ -1003,8 +1047,8 @@ func writeHistory(t *tx, accepted []*hOrder, counters []counterRow, movements []
 			end = tt["cancelled"]
 		}
 		reservations = append(reservations, resRow{o.publicID, resStatus, toUTC(tt["placed"]), toUTC(end), o.need})
-		if status == "completed" && subtotal/loyaltyLumiPerPoint > 0 {
-			loyaltyRows = append(loyaltyRows, []any{o.publicID, int32(uid), int32(subtotal / loyaltyLumiPerPoint), "earn", toUTC(tt["completed"])})
+		if status == "completed" && total/loyaltyLumiPerPoint > 0 {
+			loyaltyRows = append(loyaltyRows, []any{o.publicID, int32(uid), int32(total / loyaltyLumiPerPoint), "earn", toUTC(tt["completed"])})
 		}
 	}
 	_ = reservationRows
@@ -1093,7 +1137,11 @@ func writeHistory(t *tx, accepted []*hOrder, counters []counterRow, movements []
 	for _, k := range keys {
 		t.exec("UPDATE stock_balances SET on_hand = $1, reserved = 0 WHERE store_id = $2 AND item_id = $3", finalStock[k], k[0], k[1])
 	}
-	return []countKV{{"orders", len(orderRows)}, {"order_items", len(itemRows)}, {"order_events", len(eventRows)}, {"stock_movements", len(moveRows)}, {"users", len(userIDs)}}
+	counts := []countKV{{"orders", len(orderRows)}, {"order_items", len(itemRows)}, {"order_events", len(eventRows)}, {"stock_movements", len(moveRows)}, {"users", len(userIDs)}}
+	if deliveries != nil {
+		counts = append(counts, countKV{"deliveries", deliveries.write(t, accepted, stores, ids, toUTC)})
+	}
+	return counts
 }
 
 func sortedLines(lines []lineQty) []lineQty {
@@ -1108,7 +1156,7 @@ func resetAnalytics(t *tx) {
 		return
 	}
 	for _, table := range []string{"daily_store_summary", "daily_store_item_sales", "daily_store_hourly", "daily_stock_levels", "daily_stock_waste",
-		"customer_rfm", "customer_monthly", "customer_pseudonyms", "build_state"} {
+		"daily_delivery_stats", "daily_delivery_slots", "customer_rfm", "customer_monthly", "customer_pseudonyms", "build_state"} {
 		t.exec("DELETE FROM analytics." + table) // 固定の表名
 	}
 }

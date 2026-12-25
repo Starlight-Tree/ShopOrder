@@ -112,8 +112,9 @@
 | 0005（配達） | `delivery_zones` `zone_travel_minutes` `store_zones` `delivery_slots` `couriers` `addresses` `deliveries` |
 | 0006（分析。`analytics` スキーマ） | `daily_store_summary` `daily_store_item_sales` `daily_store_hourly` `daily_stock_levels` `daily_stock_waste` `customer_pseudonyms` `customer_rfm` `customer_monthly` `build_state` |
 | 0007（チャット） | `chat_threads` `chat_messages` `chat_tool_calls` `chat_usage` |
+| 0013（宅配の分析。`analytics` スキーマ） | `daily_delivery_stats` `daily_delivery_slots` |
 
-**未実装:** `option_groups`・`options`・`allergens`・`store_menu`・`stock_lots`・`order_messages`（設計の「最初から入れる」はしていない。連絡スレッドは P5）・`analytics.daily_delivery_stats`。
+**未実装:** `option_groups`・`options`・`allergens`・`store_menu`・`stock_lots`・`order_messages`（設計の「最初から入れる」はしていない。連絡スレッドは P5）。
 
 設計から変えた点（理由つき）:
 
@@ -134,5 +135,5 @@
 - **`chat_threads`:** `store_id` は NOT NULL（店を必須にして固定する。[chat.md](chat.md)「状態」）。`last_activity_at`（保存期間の起点）と `busy_until`（1 スレッド 1 ターンの貸し出し）を足した。
 - **`chat_messages`:** `cards` 🔒（サーバーがツールの結果から作ったカード）と `guard`（ガードが拒否・置き換えた理由のコード）を足した。
 - **`chat_tool_calls`:** `message_id`・`tool_call_id`（スレッドの中で UNIQUE。同じ呼び出しを 2 回実行しない）・`status`（`ok` / `error` / `rejected`）・`result` 🔒 を足した。`args` も 🔒。
-- **`analytics` の表:** 設計の一覧に無い `daily_store_summary`・`daily_stock_waste`・`customer_monthly`・`build_state` を足した（使い道は [metrics.md](metrics.md)「集計表と指標の対応」）。
+- **`analytics` の表:** 設計の一覧に無い `daily_store_summary`・`daily_stock_waste`・`daily_delivery_slots`・`customer_monthly`・`build_state` を足した（使い道は [metrics.md](metrics.md)「集計表と指標の対応」）。
 - 外部キーはすべて `ON DELETE RESTRICT`。`api seed --reset` は、子から親へ（台帳は上の設定のうえで）消す。

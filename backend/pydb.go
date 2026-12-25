@@ -275,6 +275,15 @@ func (r row) dateN(name string) *dateOnly {
 	return &d
 }
 
+func (r row) ints(name string) []int {
+	arr, _ := r[name].([]any)
+	out := make([]int, 0, len(arr))
+	for _, a := range arr {
+		out = append(out, int(toInt64(a)))
+	}
+	return out
+}
+
 func (r row) strs(name string) []string {
 	arr, _ := r[name].([]any)
 	out := make([]string, 0, len(arr))
