@@ -79,7 +79,7 @@ cart(下書き) ─確定ボタン→ placed ─支払い→ paid ─店が受�
 
 設計から変えた点・決めた細部:
 
-- **状態遷移の表は `backend/orders.go` の `transitions` の 1 か所**（from, to, 許す actor）。表に無い遷移は 409。顧客の取消しだけ、表が許さないときのコードが `not_cancellable`（他は `invalid_transition`）。スタッフの取消しは `paid` から `ready` まで（`placed` は支払い前で、店の対象外）。
+- **状態遷移の表は `backend/orders.go` の `transitions` の 1 か所**（from, to, 許す actor）。表に無い遷移は 409。顧客の取消しだけ、表が許さないときのコードが `not_cancellable`（他は `invalid_transition`）。スタッフの取消しは `paid` から `ready` までと、宅配の `assigned`・`delivery_failed` から（`placed` は支払い前で、店の対象外）。
 - **確保の期限は `stock_reservations.expires_at`**（`orders` には列を持たない）。支払い完了で NULL。期限切れ（`expireStale`）は `placed` で確保が `held` のものを、`FOR UPDATE OF o SKIP LOCKED` で押さえて `cancelled`（reason `payment_timeout`、actor `system`）にする。呼ぶのは worker（30 秒ごと）と、注文の読み取り・確定・スタッフの一覧・在庫の一覧の前（遅延）。`pay` は自分で期限を見て、過ぎていれば取り消して 409 `reservation_expired`。
 - **冪等キーの再送は、最初の応答の写しではなく、その注文の今の状態を返す。** `idempotency_keys.response` には作成時の応答を残す（注文の特定に使う）。同じキー・違う本文は 422。確定が失敗（売り切れなど）すれば、キーも確保も提案の使用済みも、すべて戻る（同じキーでやり直せる）。同じキーの並行リクエストは、先の commit まで待つ。
 - **未払いの上限:** 1 人が同時に持てる未払い（`placed`）の注文は 2 件まで（`backend/limits.go` の `maxUnpaidOrders`。環境変数ではなく定数。払わずに確定を繰り返して在庫を押さえ続けることを防ぐ）。超えたら 409 `too_many_unpaid_orders`。

@@ -99,7 +99,7 @@
 - `GET /api/stores` の `accepting_orders` / `closed_reason`、`GET /api/menu` の `available` / `unavailable_reason` は、**いつも返す**（`store_id` が無い `/api/menu` でも、季節・時間帯の判定は返す。在庫は `store_id` があるときだけ）。存在しない `store_id` は 404 `store_not_found`。
 - 取り下げた品（`is_active = false`）の `unavailable_reason` は `out_of_season`（理由は契約の 3 つだけ）。
 - 在庫の `receive` / `waste` / `adjust` と `GET /api/staff/stock`: 店つきのスタッフ（店長でも `store_id` を持つなら）は自店だけ。**店が決まっていない店長は `?store_id=` で店を選ぶ**（契約の本文には店の指定が無いため、クエリで足した）。選ばなければ 422 `store_required`。他店のスタッフが他店を指すと 404。
-- `GET /api/staff/orders` で、店つきのスタッフが他店の `store_id` を指すと 404。店長（店なし）は `store_id` 省略で全店。`status` に未知の値があれば 422 `invalid_status`。配達員（`courier`）は注文・在庫の API を使えない（403 `forbidden`。P2 で扱う）。
+- `GET /api/staff/orders` で、店つきのスタッフが他店の `store_id` を指すと 404。店長（店なし）は `store_id` 省略で全店。`status` に未知の値があれば 422 `invalid_status`。配達員（`courier`）は注文・在庫の API を使えない（403 `forbidden`。配達員の API は、下の「配達員（role = courier）」）。
 - `DELETE /api/cart` は、品を空にして**店の選択は残す**。空にした `Cart` を 200 で返す。
 - `POST /api/orders` の同じキー・同じ本文の再送は、**保存した最初の応答ではなく、その注文の今の状態**を 200 で返す（支払い後に再送しても、古い `placed` を返さないため）。
 - スタッフの `cancel` は `paid` / `accepted` / `preparing` / `ready` から（`placed` は支払い前で、店は見ないので 409）。顧客の取消しの理由は固定の `customer_request`、期限切れは `payment_timeout`、拒否は `payment_declined`（`cancel_reason` と `events[].reason`）。
@@ -116,7 +116,7 @@
 
 - 住所（`line`・`note`）は個人情報（🔒）。ログに出さない。**顧客本人と、集荷後の担当の配達員だけが読める**（店のスタッフ・店長には、ラベルと区画だけ）。
 - 区画（zone）= エリア（居住区・発着場・岩山・遺跡）。住所の `area_code` から決まる。店が届けるのは、**自分のエリア + 隣接 1 エリア**（新設。順は居住区—発着場—岩山—遺跡。隣は「順の次」で、最後の遺跡だけ手前の岩山）。
-- 宅配をしている店 = `store_zones` に行がある店。配達員がいない店は、宅配をしない（seed の既定は下の「状態」）。
+- 宅配をしている店 = `store_zones` に行がある店。配達員がいない店は、宅配をしない（seed では、配達員がいる 6 店。`backend/seed_data.go` の `seedCouriers`）。
 - 時刻は UTC（`Z`）。日付（`date`）・枠の日付は店のローカル時刻（`LOCAL_UTC_OFFSET_HOURS`）。
 - 設計の既定の数字は `backend/deliveryrules.go`（枠 30 分・1 枠 4 件・受付の締め = 枠の開始の 45 分前〔準備 15 分 + リードタイム 30 分。新設〕・暗証コード 4 桁・5 回・24 時間・枠は 7 日先まで）。
 
@@ -310,12 +310,13 @@
   "points": [{"start": "2026-10-29", "sales_lumi": 4590 | null, "orders": 8 | null, "open_days": 1, "state": "open"}],
   "total": {"sales_lumi": 107100, "orders": 113, "open_days": 28, "missing_days": 0},
   "previous": {"from": "2026-10-01", "to": "2026-10-28"},
-  "comparison": {"state": "ok", "previous_sales_lumi": 84180, "change_pct": 27.2}
-              | {"state": "not_comparable", "reason": "open_days_mismatch", "message": "<固定の日本語>"} }
+  "comparison": {"state": "ok" | "not_comparable", "previous_sales_lumi": 84180 | null, "change_pct": 27.2 | null,
+                 "reason": null | "open_days_mismatch", "message": null | "<固定の日本語>"} }
 ```
 
 - `count` の既定は日 28・週 12・月 3（上限 日 90・週 26・月 12）。期間は、昨日までに確定した日・週・月。
 - `points[].state`: `open`（営業日。売上 0 を含む）/ `closed`（休業。値は null）/ `not_built`（未集計。null）/ `partial`（一部の店が未集計。null）。
+- `comparison` は、いつも 5 項目を返す。`ok` のときは `reason`・`message` が null、`not_comparable` のときは `previous_sales_lumi`・`change_pct` が null。
 - `comparison.reason`: `previous_missing` / `current_missing` / `weekday_mismatch` / `open_days_mismatch` / `previous_zero`（意味は [metrics.md](metrics.md)「前期比」）。
 
 ### 商品別（ABC）
@@ -418,7 +419,7 @@ error                  {errorText}                                              
 |---|---|
 | `products` | `items: [{item_id, code, name, category, allergens, variants: [{variant_id, size, temperature, price_lumi, available, unavailable_reason}]}]`（最大 8 品） |
 | `cart` | `cart`: 上の `Cart` と同じ形 |
-| `confirm` | **確認カード**。`proposal`: 上の `CheckoutProposal` と同じ形（`id`・`cart_version`・`total_lumi`・`expires_at`・`store`・`lines`・`pickup_note`）、`action: {type: "place_order", label: "注文を確定する"}`。**確定ボタンは、このカードにだけ出す**（モデルの文章からは出さない）。ボタンは `POST /api/orders {proposal_id}` を呼ぶ |
+| `confirm` | **確認カード**。`proposal`: 上の `CheckoutProposal` と同じ形（「宅配（P2）」で足した項目も含む）、`action: {type: "place_order", label: "注文を確定する"}`。**確定ボタンは、このカードにだけ出す**（モデルの文章からは出さない）。ボタンは `POST /api/orders {proposal_id}` を呼ぶ |
 | `orders` | `orders: [{public_id, pickup_no, status, status_label, store, total_lumi, placed_at, items}]`（自分の注文だけ。最大 5 件） |
 | `order` | `order`: 上の 1 件（`orders` の要素と同じ形） |
 

@@ -122,12 +122,17 @@
 - **`stock_movements`:** 符号つきの数量（reserve +n / release −n / consume −n〔on_hand と reserved の両方から引く〕/ receive +n / waste −n / adjust ±n）。`kind` ごとの符号を `CHECK` で守る。`on_hand = Σ(receive, consume, waste, adjust)`、`reserved = Σ(reserve, release, consume)`。`ref_id` は `text`（注文は `public_id`）、`actor` は `customer:<id>` / `staff:<id>` / `system` / `seed`。
 - **追記のみのトリガー**（`stock_movements`・`order_events`）は、UPDATE を常に拒否し、DELETE はセッション設定 `shop_order.allow_ledger_reset = 'on'` のときだけ通す（`api seed --reset` 用。トランザクションの中だけ有効）。関数は `shop_order_forbid_ledger_change`（0002 では `oasis_` の名前で作り、0008 で本体と名前を替えた。適用済みの 0002・0004 は書き換えていない）。**TRUNCATE のトリガーは作っていない**（マイグレーション実行器が `TRUNCATE` の語を含む SQL を拒否するため）。
 - **`orders`:** `pickup_no` は全注文で NOT NULL（宅配も同じ採番を使う想定）。`status` の CHECK は、宅配の状態も含めた全 12 状態（店頭の注文は 7 状態、宅配の注文は宅配の状態も通る）。`paid_at` `accepted_at` `ready_at` `completed_at` `cancelled_at` `cancel_reason` を持つ。確保の期限は `orders` ではなく `stock_reservations.expires_at`。
+- **`order_items`:** 品名の写しは `name`（`name_snapshot` ではない）。`size`・`temperature` の写しも持つ。`options jsonb` は持たない（オプションは未実装）。
 - **`payments`:** `idempotency_key` 列は持たない（冪等は注文の確定のキーだけ。決済・状態変更の冪等キーは、本物の決済を入れるとき〔P6〕に足す）。
 - **`idempotency_keys`:** `response` は NULL 可（先にキーだけ取り、同じトランザクションの最後に入れる）。
 - **`checkout_proposals.id` は uuid**（`gen_random_uuid()`）。**`cart_items`** に `added_at`（表示順）を足し、`options jsonb` は持たない（オプションは未実装）。
 - **`staff_login_attempts`** を足した（レート制限用。email の SHA-256・接続元の IP の SHA-256〔0010。IPv4 は総当たりで戻せるので、匿名ではない〕・時刻だけ。worker が 1 日で消す）。`staff_accounts.email` は小文字の CHECK つき。
+- **`carts`:** `address_id`・`slot_id`（宅配の住所と時間枠。宅配のときだけ入る）を足した。
+- **`delivery_zones`:** `suspended_at`（砂嵐で止めた時刻）を足した。
 - **`deliveries`:** 設計の列のほかに、`store_id`、`attempt`（再配達で増える）、注文時の住所の写し（`address_label`・`address_line` 🔒・`address_note` 🔒。住所を消しても、配達中の注文の届け先は変わらない）、`pin_nonce`（暗証コードの平文を持たないための乱数）、`assigned_at`・`departed_at`・`failed_at` を持つ。
 - **`couriers`:** `zone_id`（最後にいた区画。最寄りの提案に使う）を足した。
 - **`chat_threads`:** `store_id` は NOT NULL（店を必須にして固定する。[chat.md](chat.md)「状態」）。`last_activity_at`（保存期間の起点）と `busy_until`（1 スレッド 1 ターンの貸し出し）を足した。
+- **`chat_messages`:** `cards` 🔒（サーバーがツールの結果から作ったカード）と `guard`（ガードが拒否・置き換えた理由のコード）を足した。
+- **`chat_tool_calls`:** `message_id`・`tool_call_id`（スレッドの中で UNIQUE。同じ呼び出しを 2 回実行しない）・`status`（`ok` / `error` / `rejected`）・`result` 🔒 を足した。`args` も 🔒。
 - **`analytics` の表:** 設計の一覧に無い `daily_store_summary`・`daily_stock_waste`・`customer_monthly`・`build_state` を足した（使い道は [metrics.md](metrics.md)「集計表と指標の対応」）。
 - 外部キーはすべて `ON DELETE RESTRICT`。`api seed --reset` は、子から親へ（台帳は上の設定のうえで）消す。

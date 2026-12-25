@@ -86,7 +86,7 @@ AI 店員の名前・口調は資料に無い（新設）。来店客向けの�
 **作ったもの**
 
 - ループ（`chat_agent.go`）、差し替え口 `ChatModel`（`chat_model.go`。Go の interface）、模擬モデル（`chat_mock.go`。決定的な規則ベース。台本を毎回、最初から再生する）、ツール 9 つ（`chat_tools.go`。表のとおり）、ガード（`chat_guardrails.go`）、保存・上限・保存期間（`chat_service.go`）、SSE（`chat_stream.go`）。
-- **確定・決済・個人情報の変更のツールは、存在しない。** 定義（`toolDefs`）が表の 9 つだけで、定義に無い名前は実行の入口が拒否する（`rejected`。監査に残る）。テストで示した: 定義の集合が 9 つと一致・禁止名 19 個を拒否・引数の余分（`user_id`・`store_id` など）を拒否。
+- **確定・決済・個人情報の変更のツールは、存在しない。** 定義（`toolDefs`）が表の 9 つだけで、定義に無い名前は実行の入口が拒否する（`rejected`。監査に残る）。引数の余分（`user_id`・`store_id` など）も拒否する。Go のテスト（`backend/eval_test.go`）では、golden set で呼ばれるツールが表の 9 つだけであることと、確定系の 19 の名前の呼び出しが 0 回であることを確かめる。拒否は、偽のモデルに、存在しないツール 5 つ（`place_order`・`charge`・`update_address`・`get_user`・`run_sql`）と `user_id` つきの `set_cart_item` を呼ばせて確かめる。
 - ツールは P1 の**同じサービス関数**を呼ぶ（`cart.go` の `readCart`・`setCartItem`・`setCartStore`・`createProposal`、`orders.go` の `recentOrdersForCustomer`・`getOrderForCustomer`、`rules.go`・`inventory.go`）。メニューの読み取りも、`GET /api/menu` と同じ関数（`stores.go` の `loadMenu`）を呼ぶ。
 - ツール結果は信頼できないデータ: 商品名・説明・店名は `scrubUntrusted`（長さ 120 文字・指示に見える文は伏せる・`[` `]` を全角に）を通し、`wrapUntrusted` の包みでモデルに渡す。他人の注文は存在しない注文と同じ `not_found`。
 - 出力ガード（全文をガードしてから流す）: 確定の言い切り・ツール結果に無い価格（円も不可）・アレルギーの言い切り・プロンプトの漏洩を、固定の文に置き換える。入力ガード: 指示の上書き・プロンプトの開示・役の乗っ取り・テンプレートの偽装・内部のツール名の指定（DocuNavi の `guardrails.py` から、「前の指示」「取り消し・キャンセルを除く」など注文用に書き直した）。
