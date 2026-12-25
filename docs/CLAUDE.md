@@ -15,7 +15,7 @@
 | [metrics.md](metrics.md) | 分析の指標の定義（メトリクス辞書）。閾値の数字は `backend/analytics_rules.go` の 1 か所 |
 | [roadmap.md](roadmap.md) | 段階（P0〜P6）と状態 |
 | [go-migration.md](go-migration.md) | API を Python から Go に置き換えた記録（範囲・構成・確かめ方・意図して違う点・戻し方） |
-| [decisions/](decisions/README.md) | 決定（ADR）。1 件 1 ファイル。決定済みのものは書き換えず、新しい ADR で置き換える |
+| [decisions/](decisions/README.md) | 決定（ADR）。1 件 1 ファイル。決定済みのものは、決定・理由・数値を書き換えず、新しい ADR で置き換える |
 
 ## 書き方
 
