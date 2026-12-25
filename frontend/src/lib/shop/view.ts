@@ -1,5 +1,5 @@
 // 画面の判断（純粋な関数）。どの店が選べるか・どの変種がカートに入れられるか・確認へ進めない理由。
-import type { Cart } from '../contract';
+import type { Cart, CartLine } from '../contract';
 import type { MenuItem, Store, Variant } from '../types';
 import { formatLumi } from '../format';
 import { MAX_ORDER_TOTAL_LUMI } from './constants';
@@ -48,6 +48,11 @@ export function filterMenu(menu: MenuItem[], category: Category | null): MenuIte
   return category ? menu.filter((i) => i.category === category) : menu;
 }
 
+/** 数量を減らせば買えるかもしれない品か（在庫より多い数量を入れただけでも、API は sold_out を返す） */
+export function canReduceToBuy(line: Pick<CartLine, 'available' | 'unavailable_reason' | 'qty'>): boolean {
+  return !line.available && line.unavailable_reason === 'sold_out' && line.qty > 1;
+}
+
 /** 「注文内容を確認する」へ進めない理由（空なら進める）。宅配は、delivery.issues を API の順のまま、直し方つきの固定の文にする */
 export function checkoutBlockers(cart: Cart, store: Store | null): string[] {
   const out: string[] = [];
@@ -60,7 +65,7 @@ export function checkoutBlockers(cart: Cart, store: Store | null): string[] {
     const status = storeStatus(store);
     if (!status.selectable) out.push(`選んだ店は今、注文できません（${status.reason}）`);
   }
-  if (cart.lines.some((l) => !l.available)) out.push('今は注文できない品があります。カートから削除してください');
+  if (cart.lines.some((l) => !l.available)) out.push(`今は注文できない品があります。${cart.lines.some(canReduceToBuy) ? '数量を減らすか、削除してください' : 'カートから削除してください'}`);
   // 上限は品の小計で見る（送料は含めない。API と同じ）
   if (cart.subtotal_lumi > MAX_ORDER_TOTAL_LUMI) out.push(`品の小計が${formatLumi(MAX_ORDER_TOTAL_LUMI)} を超えています。数量を減らしてください`);
   // 店が未選択のときの issues は、店が無いことの結果なので出さない（上の「受け取る店を選んでください」だけ）

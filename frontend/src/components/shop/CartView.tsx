@@ -6,7 +6,7 @@ import { freeShippingNote } from '../../lib/shop/delivery-view';
 import { unavailableReasonText, variantLabel } from '../../lib/shop/labels';
 import type { CartPageData } from '../../lib/shop/queries';
 import type { FormAction } from '../../lib/shop/types';
-import { checkoutBlockers } from '../../lib/shop/view';
+import { canReduceToBuy, checkoutBlockers } from '../../lib/shop/view';
 import { ActionForm } from './ActionForm';
 import { FulfillmentPanel, type FulfillmentActions } from './FulfillmentPanel';
 import { SubmitButton } from './SubmitButton';
@@ -24,7 +24,11 @@ function CartLineRow({ line, qtyAction }: { line: CartLine; qtyAction: FormActio
           {variantLabel(line)}・{formatLumi(line.unit_price_lumi)}
         </p>
       </div>
-      {line.available ? null : (
+      {line.available ? null : canReduceToBuy(line) ? (
+        <p className="shop-warn shop-line-warn" role="status">
+          <strong>この数量は注文できません</strong>（在庫が足りないため）。数量を減らすか、削除してください。
+        </p>
+      ) : (
         <p className="shop-warn shop-line-warn" role="status">
           <strong>今は注文できません</strong>（{unavailableReasonText(line.unavailable_reason)}）。「削除」で、カートから外してください。
         </p>
@@ -74,7 +78,7 @@ export function CartView({ data, actions }: { data: CartPageData; actions: CartA
     <div className="shop-cart">
       {hasUnavailable ? (
         <p className="shop-warn" role="alert">
-          今は注文できない品が入っています。該当の品を削除すると、注文に進めます。
+          今は注文できない品が入っています。{cart.lines.some(canReduceToBuy) ? '数量を減らすか、削除すると' : '該当の品を削除すると'}、注文に進めます。
         </p>
       ) : null}
 

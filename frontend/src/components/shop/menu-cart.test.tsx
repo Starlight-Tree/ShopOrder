@@ -245,7 +245,7 @@ describe('カート', () => {
   });
 
   it('available=false の行は警告し、確認へは進めない（理由つき）', () => {
-    const bad = cart({ lines: [cartLine({ available: false, unavailable_reason: 'sold_out' }), lines[1]!] });
+    const bad = cart({ lines: [cartLine({ qty: 1, available: false, unavailable_reason: 'sold_out' }), lines[1]!] });
     render(<CartView data={pageData(bad, store())} actions={cartActions} />);
     expect(screen.getByText('今は注文できません')).toBeInTheDocument();
     expect(screen.getByText(/売り切れのため/)).toBeInTheDocument();
@@ -258,6 +258,18 @@ describe('カート', () => {
     const row = screen.getByText('今は注文できません').closest('li')!;
     expect(within(row).getByRole('button', { name: 'オアシスブレンドを 1 つ増やす' })).toBeDisabled();
     expect(within(row).getByRole('button', { name: 'オアシスブレンドをカートから削除する' })).toBeEnabled();
+  });
+
+  it('在庫より多いだけの品（2 個以上で sold_out）は、数量を減らすよう案内する。1 個なら、削除だけ', () => {
+    const { unmount } = render(<CartView data={pageData(cart({ lines: [cartLine({ qty: 4, available: false, unavailable_reason: 'sold_out' })] }), store())} actions={cartActions} />);
+    const row = screen.getByText('オアシスブレンド').closest('li')!;
+    expect(within(row).getByRole('status')).toHaveTextContent('この数量は注文できません（在庫が足りないため）。数量を減らすか、削除してください。');
+    expect(within(row).getByRole('button', { name: 'オアシスブレンドを 1 つ減らす' })).toBeEnabled();
+    expect(screen.getByRole('alert')).toHaveTextContent('数量を減らすか、削除すると');
+    expect(screen.getByRole('button', { name: '注文内容を確認する' })).toHaveAccessibleDescription(/数量を減らすか、削除してください/);
+    unmount();
+    render(<CartView data={pageData(cart({ lines: [cartLine({ qty: 1, available: false, unavailable_reason: 'sold_out' })] }), store())} actions={cartActions} />);
+    expect(screen.getByRole('status')).toHaveTextContent('今は注文できません（売り切れのため）。「削除」で、カートから外してください。');
   });
 
   it('選んだ店が営業外なら、確認へ進めない', () => {
