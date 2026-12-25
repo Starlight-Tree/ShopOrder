@@ -481,6 +481,10 @@ func placeOrderOnce(customerID int, key, requestHash, proposalID string) (orderO
 		if total != proposal.i("total_lumi") {
 			fail(409, "proposal_stale")
 		}
+		// 合計が同じでも、行の単価が変わっていれば確定しない（顧客が確かめた内容と違う）。控えの無い許可証も、ここで無効になる
+		if t.one("SELECT 1 FROM checkout_proposals WHERE id = $1 AND lines = $2::jsonb", proposal.s("id"), proposalLines(lines)) == nil {
+			fail(409, "proposal_stale")
+		}
 		subtotal := subtotalOf(lines)
 		var quote *resolution
 		if cart.s("fulfillment") == "delivery" {

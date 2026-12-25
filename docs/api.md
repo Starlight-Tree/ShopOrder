@@ -45,7 +45,7 @@
 
 `CheckoutProposal`: `{ "id": "<uuid>", "cart_version": 3, "total_lumi": 900, "expires_at": "...", "store": {...}, "lines": [Cart.lines と同じ], "pickup_note": "店頭でお渡しします" }`
 
-提案・確定で返す `code`: `cart_empty` / `store_not_selected` / `store_closed`（`closed_reason` も返す） / `item_unavailable`（`variant_ids`） / `sold_out`（`item_name`） / `over_limit`（合計は 30,000 ルミまで） / `proposal_expired` / `proposal_stale`（カートの版・合計が変わった）。
+提案・確定で返す `code`: `cart_empty` / `store_not_selected` / `store_closed`（`closed_reason` も返す） / `item_unavailable`（`variant_ids`） / `sold_out`（`item_name`） / `over_limit`（合計は 30,000 ルミまで） / `proposal_expired` / `proposal_stale`（カートの版・合計・行の単価のどれかが変わった）。
 
 ## 注文（顧客）
 

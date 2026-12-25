@@ -792,3 +792,45 @@ func TestAnalyticsBuildIsIdempotentAndRekeyIsRequired(t *testing.T) {
 }
 
 func devPseudonymKeyBytes() []byte { return []byte(devPseudonymKey) }
+
+// ---- 確定の許可証（行ごとの価格の照合）----
+
+// placeAfterPriceChange は 2 行のカートで許可証を作り、確定の前にメニューの価格を変えて、確定の結果を返す。
+func placeAfterPriceChange(t *testing.T, change func(tx *tx, a, b int)) (int, string, int) {
+	t.Helper()
+	s := newShop(t)
+	h := s.user()
+	a, b := s.variant("americano", "M", "hot"), s.variant("gateau-chocolat", "-", "-")
+	p := s.proposal(h, "residential-main", [][2]int{{a, 1}, {b, 1}})
+	withTx(func(tx *tx) { change(tx, a, b) })
+	code, body := s.place(h, p["id"].(string))
+	d, _ := body["detail"].(map[string]any)
+	reason, _ := d["code"].(string)
+	var orders []any
+	s.getJSON("/api/orders", h, &orders)
+	return code, reason, len(orders)
+}
+
+func TestProposalIsStaleWhenLinePricesChangeButTheTotalDoesNot(t *testing.T) {
+	code, reason, orders := placeAfterPriceChange(t, func(tx *tx, a, b int) {
+		tx.exec("UPDATE menu_variants SET price_lumi = price_lumi + 50 WHERE id = $1", a)
+		tx.exec("UPDATE menu_variants SET price_lumi = price_lumi - 50 WHERE id = $1", b)
+	})
+	if code != 409 || reason != "proposal_stale" || orders != 0 {
+		t.Errorf("合計が同じでも、行の価格が変わったら確定しない: %d %s 注文 %d 件", code, reason, orders)
+	}
+}
+
+func TestProposalWithUnchangedPricesIsStillAccepted(t *testing.T) {
+	if code, reason, orders := placeAfterPriceChange(t, func(*tx, int, int) {}); code != 201 || orders != 1 {
+		t.Errorf("価格が同じなら確定できる: %d %s 注文 %d 件", code, reason, orders)
+	}
+}
+
+// 行の控えが無い許可証（この検査を足す前に作られたもの）は、確かめられないので、作り直してもらう。
+func TestProposalWithoutLineSnapshotIsStale(t *testing.T) {
+	code, reason, _ := placeAfterPriceChange(t, func(tx *tx, _, _ int) { tx.exec("UPDATE checkout_proposals SET lines = NULL") })
+	if code != 409 || reason != "proposal_stale" {
+		t.Errorf("%d %s", code, reason)
+	}
+}

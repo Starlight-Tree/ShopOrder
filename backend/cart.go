@@ -249,13 +249,27 @@ func validateCheckout(t *tx, cart row, lines []cartLine, nowLocal time.Time, che
 	return total
 }
 
+// proposalLines は許可証に残す行の控え（checkout_proposals.lines）。提案の作成と確定の照合が、同じ形を使う。
+func proposalLines(lines []cartLine) string {
+	type snapshot struct {
+		VariantID     int `json:"variant_id"`
+		Qty           int `json:"qty"`
+		UnitPriceLumi int `json:"unit_price_lumi"`
+	}
+	out := make([]snapshot, len(lines))
+	for i, l := range lines {
+		out[i] = snapshot{l.variantID, l.qty, l.unitPriceLumi}
+	}
+	return string(marshalNoEscape(out))
+}
+
 func createProposal(t *tx, userID int, now, nowLocal time.Time) proposalOut {
 	cart := getCart(t, userID, now, true)
 	lines := priceLines(t, cart, nowLocal)
 	total := validateCheckout(t, cart, lines, nowLocal, true)
 	expiresAt := now.Add(proposalTTL)
-	proposalID := t.one("INSERT INTO checkout_proposals (cart_id, cart_version, total_lumi, expires_at, created_at) VALUES ($1, $2, $3, $4, $5) RETURNING id",
-		cart.i("id"), cart.i("version"), total, expiresAt, now).s("id")
+	proposalID := t.one("INSERT INTO checkout_proposals (cart_id, cart_version, total_lumi, lines, expires_at, created_at) VALUES ($1, $2, $3, $4::jsonb, $5, $6) RETURNING id",
+		cart.i("id"), cart.i("version"), total, proposalLines(lines), expiresAt, now).s("id")
 	store := t.one("SELECT id, name FROM stores WHERE id = $1", cart.i("store_id"))
 	subtotal := subtotalOf(lines)
 	delivering := cart.s("fulfillment") == "delivery"

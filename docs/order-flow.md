@@ -34,8 +34,8 @@ cart(下書き) ─確定ボタン→ placed ─支払い→ paid ─店が受�
 1 つの DB トランザクションで、次を順に行う。途中で失敗すれば全部戻る。
 
 1. 冪等キーを `idempotency_keys` に INSERT（既にあれば保存済みの応答を返す。内容が違えば 422）。
-2. `checkout_proposals` を検査して使用済みにする（版・合計・期限）。
-3. カートの再検証（価格を `menu_variants` の今の値で再計算し、提案の合計と違えば拒否。営業時間・ラストオーダー・MO 不可店・品揃い）。
+2. `checkout_proposals` を検査して使用済みにする（版・合計・行ごとの単価・期限）。
+3. カートの再検証（価格を `menu_variants` の今の値で再計算し、提案の合計か、行ごとの単価と違えば拒否。営業時間・ラストオーダー・MO 不可店・品揃い）。
 4. **在庫の確保:** 原材料ごとに `UPDATE stock_balances SET reserved = reserved + :n WHERE ... AND on_hand - reserved - safety_stock >= :n`。更新 0 行なら在庫不足（`CHECK` が最後の砦）。ロットを使うものは、品目 → 期限 → lot_id の**固定順**で `FOR UPDATE`（デッドロック防止。`40P01` と `40001` は再試行）。台帳に `reserve` を追記。
 5. 宅配なら、時間枠を `UPDATE delivery_slots SET booked = booked + 1 WHERE booked < capacity` で確保。区画・最低注文額・送料を検査。
 6. `orders`・`order_items`（単価・名前のスナップショット）・`payments(pending)`・`stock_reservations` を作り、`order_events` に追記。
