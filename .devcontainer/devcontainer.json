@@ -5,7 +5,8 @@
 	// 定義は ../docker-compose.yml（アプリ。ホストの `docker compose up` と共通）と ./docker-compose.yml（dev と test-db。ここだけ）。
 	"dockerComposeFile": ["../docker-compose.yml", "docker-compose.yml"],
 	"service": "dev",
-	"runServices": ["db", "api", "worker", "frontend", "test-db"],
+	// 開発コンテナを開いたときに一緒に起動するのは、テスト用の DB だけ。アプリ（db・api・worker・frontend）は、画面を見るときにホストで `docker compose up -d` する。
+	"runServices": ["test-db"],
 	"workspaceFolder": "/workspaces/ShopOrder",
 	"remoteUser": "vscode",
 	// ウィンドウを閉じると、まとめて止める（down ではない。コンテナも pg-data も残る）。

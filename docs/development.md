@@ -6,7 +6,7 @@
 
 コードの変更・テスト・コミットは、開発コンテナ（`.devcontainer/`）のセッションで行う。ホストでやるのは、コンテナの作成・再ビルド・起動、`migrate`・`seed`・バックアップ・ログ、`git worktree`、`.devcontainer/` の編集。
 
-構成: Compose プロジェクト `shoporder` に、アプリの 4 サービス（db・api・worker・frontend）と、`dev`（開発コンテナ）・`test-db`（使い捨ての Postgres 17。tmpfs。外へ出られないネットワーク）が載る。Docker は、ホストのソケットを渡さず、専用のプロキシ（`shoporder-docker-proxy`。許可は 4 つのコンテナの start / stop / restart と、読み取りだけ）経由。名前は `shoporder-devcontainer`・`shoporder-test-db`・`shoporder-docker-proxy`、ボリュームは `shoporder-claude-config`・`shoporder-dev-node-modules`・`shoporder-dev-next`（Python 時代の `shoporder-dev-venv` は、Go への置き換えで使わなくなった）。
+構成: Compose プロジェクト `shoporder` に、アプリの 4 サービス（db・api・worker・frontend）と、`dev`（開発コンテナ）・`test-db`（使い捨ての Postgres 17。tmpfs。外へ出られないネットワーク）が載る。**開発コンテナを開いて起動するのは `dev` と `test-db` だけ**（`runServices`）。アプリの 4 サービスは、画面を見るときに、ホストで `docker compose up -d` する（既にあるコンテナは、中から `docker start shoporder-<名前>` でも起動できる）。Docker は、ホストのソケットを渡さず、専用のプロキシ（`shoporder-docker-proxy`。許可は 4 つのコンテナの start / stop / restart と、読み取りだけ）経由。名前は `shoporder-devcontainer`・`shoporder-test-db`・`shoporder-docker-proxy`、ボリュームは `shoporder-claude-config`・`shoporder-dev-node-modules`・`shoporder-dev-next`（Python 時代の `shoporder-dev-venv` は、Go への置き換えで使わなくなった）。
 
 **初回（ホスト → コンテナ）**
 
