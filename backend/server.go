@@ -154,12 +154,15 @@ func digitsWithUnderscores(s string) bool {
 	return !previousUnderscore
 }
 
-// intParam は整数を読む。範囲（ge・le。nil なら無制限）を外れたとき・整数でないときは、誤りを足して nil を返す。
+// intParam は整数を読む。範囲（ge・le。nil なら無制限）を外れたとき・整数でないとき・64 ビットに収まらないときは、誤りを足して nil を返す。
 func (v *validation) intParam(loc []any, raw string, ge, le *int64) *big.Int {
-	n, ok := parsePyInt(raw)
-	if !ok {
+	notInt := func() *big.Int {
 		v.issues = append(v.issues, issue{Type: "int_parsing", Loc: loc, Msg: "Input should be a valid integer, unable to parse string as an integer", Input: raw})
 		return nil
+	}
+	n, ok := parsePyInt(raw)
+	if !ok {
+		return notInt()
 	}
 	if ge != nil && n.Cmp(big.NewInt(*ge)) < 0 {
 		v.issues = append(v.issues, issue{Type: "greater_than_equal", Loc: loc, Msg: fmt.Sprintf("Input should be greater than or equal to %d", *ge), Input: raw, Ctx: map[string]any{"ge": *ge}})
@@ -168,6 +171,9 @@ func (v *validation) intParam(loc []any, raw string, ge, le *int64) *big.Int {
 	if le != nil && n.Cmp(big.NewInt(*le)) > 0 {
 		v.issues = append(v.issues, issue{Type: "less_than_equal", Loc: loc, Msg: fmt.Sprintf("Input should be less than or equal to %d", *le), Input: raw, Ctx: map[string]any{"le": *le}})
 		return nil
+	}
+	if !n.IsInt64() {
+		return notInt()
 	}
 	return n
 }

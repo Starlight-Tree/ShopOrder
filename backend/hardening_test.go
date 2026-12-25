@@ -157,6 +157,40 @@ func TestBodyLimitAcceptsTheLargestValidBody(t *testing.T) {
 	}
 }
 
+// 64 ビットに収まらない ID は、下位の桁だけの別の ID にせず、整数の誤りにする。
+func TestIDsBeyond64BitsAreRejected(t *testing.T) {
+	s := newShop(t)
+	staff := s.must("POST", "/api/staff/login", nil, map[string]any{"email": "staff-residential-main@oasis-cafe.example", "password": goldenStaffPass}, 200)
+	h := map[string]string{"Authorization": "Bearer " + staff["token"].(string)}
+	const wraps = "18446744073709551617" // 2 の 64 乗 + 1。下位 64 ビットは 1
+	moves := func() int {
+		return inTx(func(tx *tx) int { return tx.one("SELECT count(*) AS n FROM stock_movements").i("n") })
+	}
+	before := moves()
+	for _, c := range []struct{ method, path, loc string }{
+		{"POST", "/api/staff/stock/" + wraps + "/receive", `"path","item_id"`},
+		{"POST", "/api/staff/stock/" + strings.Repeat("9", 200) + "/receive", `"path","item_id"`},
+		{"GET", "/api/menu?store_id=" + wraps, `"query","store_id"`},
+	} {
+		var body any
+		if c.method == "POST" {
+			body = map[string]any{"qty": 5}
+		}
+		code, b, _ := s.do(c.method, c.path, h, body)
+		want := `{"detail":[{"loc":[` + c.loc + `],"msg":"Input should be a valid integer, unable to parse string as an integer","type":"int_parsing"}]}`
+		if code != 422 || string(b) != want {
+			t.Errorf("%s %.60s: %d %.200s", c.method, c.path, code, b)
+		}
+	}
+	if n := moves(); n != before {
+		t.Errorf("台帳に %d 行増えた", n-before)
+	}
+	// 64 ビットに収まる、存在しない ID は、これまでどおり 404
+	if code, b, _ := s.do("POST", "/api/staff/stock/999999999/receive", h, map[string]any{"qty": 5}); code != 404 {
+		t.Errorf("存在しない ID: %d %s", code, b)
+	}
+}
+
 // ---- マイグレーション実行器 ----
 
 func migrateTestDB(t *testing.T, suffix string) (string, func()) {
