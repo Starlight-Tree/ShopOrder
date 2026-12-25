@@ -53,6 +53,8 @@ services:
       VERIFY_ALLOW_REMOTE_DB: "test-db"
     # shoporder-dev（プロキシとの通信用。外へも出られる）と shoporder-test（test-db 用。外へ出られない）だけに繋ぐ。
     # frontend-net・backend-net には繋がない（api と開発用の db に、開発コンテナから直接届かないようにするため）。
+    # ただし、api と画面は、ホストの公開ポート経由（host.docker.internal:8400・3400）で dev から届く（2026-11-21 に 8400 の /health で実測）。
+    # 開発用の db はポートを公開していないので、この経路でも届かない。
     networks:
       - dev-net
       - test-net
