@@ -3,7 +3,7 @@ import { STAFF_COOKIE } from '../../../src/lib/staff/cookie';
 import { loginAction } from './actions';
 
 const mocks = vi.hoisted(() => ({ set: vi.fn(), redirect: vi.fn(), performLogin: vi.fn() }));
-vi.mock('next/headers', () => ({ cookies: async () => ({ set: mocks.set }) }));
+vi.mock('next/headers', () => ({ cookies: async () => ({ set: mocks.set }), headers: async () => new Headers({ 'x-forwarded-for': '203.0.113.7' }) }));
 vi.mock('next/navigation', () => ({ redirect: mocks.redirect }));
 vi.mock('../../../src/lib/staff/commands', () => ({ performLogin: mocks.performLogin }));
 
@@ -47,6 +47,12 @@ describe('loginAction: ログイン後の振り分け', () => {
     expect(name).toBe(STAFF_COOKIE);
     expect(value).toBe('tok-1');
     expect(options).toMatchObject({ httpOnly: true, sameSite: 'lax', path: '/staff' });
+  });
+
+  it('ブラウザーの接続元を、ログインの API に渡す', async () => {
+    mocks.performLogin.mockResolvedValue(loggedIn('staff'));
+    await expect(loginAction({ error: null }, form())).rejects.toThrow();
+    expect(mocks.performLogin).toHaveBeenCalledWith('someone@oasis-cafe.example', 'pw', undefined, '203.0.113.7');
   });
 
   it('ログインに失敗したら、Cookie を入れず、どこへも進めない。文だけ返す', async () => {

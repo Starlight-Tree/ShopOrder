@@ -90,6 +90,8 @@ services:
       AUTH_MODE: "dev"
       ORDER_HOURS_CHECK: "off"
       LOCAL_UTC_OFFSET_HOURS: "${LOCAL_UTC_OFFSET_HOURS:-9}"
+      # ログインの制限で数える接続元（IP）を、X-Forwarded-For の右から何番目で決めるか。1 = 画面（Next.js）が渡す値。ヘッダーの無い直接の呼び出しは、接続元のアドレス
+      TRUSTED_PROXY_HOPS: "1"
     ports:
       - "127.0.0.1:8400:8000"
     depends_on:

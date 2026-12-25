@@ -18,7 +18,7 @@ export type LoginOutcome =
   | { ok: true; token: string; expiresAt: string | null; staff: Staff }
   | { ok: false; message: string };
 
-export async function performLogin(email: unknown, password: unknown, api: StaffApi = apiRequest): Promise<LoginOutcome> {
+export async function performLogin(email: unknown, password: unknown, api: StaffApi = apiRequest, forwardedFor: string | null = null): Promise<LoginOutcome> {
   const e = typeof email === 'string' ? email.trim() : '';
   const p = typeof password === 'string' ? password : '';
   if (!e || !p) return { ok: false, message: MSG.loginEmpty };
@@ -27,6 +27,7 @@ export async function performLogin(email: unknown, password: unknown, api: Staff
   const res = await api<{ token?: unknown; expires_at?: unknown; staff?: Staff }>('/api/staff/login', {
     method: 'POST',
     body: { email: e, password: p },
+    ...(forwardedFor ? { forwardedFor } : {}),
   });
   if (!res.ok) return { ok: false, message: loginErrorMessage(res.status) };
   const { token, expires_at: expiresAt, staff } = res.data ?? {};

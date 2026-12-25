@@ -15,6 +15,8 @@ export type RequestOptions = {
   /** スタッフのトークン（Authorization: Bearer） */
   staffToken?: string;
   idempotencyKey?: string;
+  /** ブラウザーの接続元（受け取った X-Forwarded-For）。ログインの、IP ごとの制限に使う */
+  forwardedFor?: string;
 };
 
 const FALLBACK: ApiErrorBody = { code: 'unknown', message: 'うまくいきませんでした。もう一度お試しください' };
@@ -25,6 +27,7 @@ export async function apiRequest<T>(path: string, opts: RequestOptions = {}): Pr
   if (opts.devUser) headers['X-Dev-User'] = opts.devUser;
   if (opts.staffToken) headers.Authorization = `Bearer ${opts.staffToken}`;
   if (opts.idempotencyKey) headers['Idempotency-Key'] = opts.idempotencyKey;
+  if (opts.forwardedFor) headers['X-Forwarded-For'] = opts.forwardedFor;
   let res: Response;
   try {
     res = await fetch(`${BASE}${path}`, {

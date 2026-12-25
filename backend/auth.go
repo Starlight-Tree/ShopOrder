@@ -4,10 +4,11 @@ package main
 // 利用者・店・ロールはセッションから取る。
 //   - 顧客: 開発の既定（AUTH_MODE=dev）はヘッダー X-Dev-User（[a-z0-9-]{1,40}。無ければ demo-customer）
 //   - スタッフ: POST /api/staff/login が返す不透明トークンを Authorization: Bearer で送る。保存するのは SHA-256 のハッシュだけ（有効 12 時間）。
-//     パスワードは argon2。失敗が続いたら 429（email ごと・15 分で 5 回まで）。理由（email が無い・パスワードが違う）は分けない
+//     パスワードは argon2。失敗が続いたら 429（15 分の窓で、email ごと・IP ごと・全体。数は limits.go）。理由（email が無い・パスワードが違う・どの上限か）は分けない
 
 import (
 	"net/http"
+	"net/netip"
 	"regexp"
 	"strings"
 	"sync"
@@ -34,6 +35,7 @@ func checkStartupAuth() {
 	authMode() // 許さない値は、ここで失敗
 	orderHoursCheck()
 	localUTCOffsetHours()
+	trustedProxyHops()
 	if !isDevEnvironment() {
 		if authMode() == "dev" {
 			settingsFail("AUTH_MODE=dev は、APP_ENV=development または test のときだけ使えます")
@@ -166,18 +168,53 @@ type loginResult struct {
 	staff     staffUser
 }
 
+// clientIP は接続元の IP（ログインの制限用）。TRUSTED_PROXY_HOPS が n なら、X-Forwarded-For の右から n 番目（信頼するプロキシが書いた値。それより左は、だれでも書ける）。
+// 0 のとき・段が足りないとき・IP でないときは、TCP の接続元。IPv6 は /64 までにする（1 つの回線が、下位を自由に変えられるため）。
+func clientIP(r *http.Request) string {
+	if hops := trustedProxyHops(); hops > 0 {
+		chain := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
+		if len(chain) >= hops {
+			if ip := normalizeIP(strings.TrimSpace(chain[len(chain)-hops])); ip != "" {
+				return ip
+			}
+		}
+	}
+	return normalizeIP(r.RemoteAddr)
+}
+
+// normalizeIP は IP（ポートつきも可）を比べられる形にする。IP でなければ空。
+func normalizeIP(raw string) string {
+	addr, err := netip.ParseAddr(raw)
+	if err != nil {
+		ap, err := netip.ParseAddrPort(raw)
+		if err != nil {
+			return ""
+		}
+		addr = ap.Addr()
+	}
+	addr = addr.Unmap().WithZone("")
+	if addr.Is6() {
+		p, _ := addr.Prefix(64)
+		addr = p.Addr()
+	}
+	return addr.String()
+}
+
+func ipHash(ip string) string { return sha256Hex([]byte(ip)) }
+
 // staffLogin は成功なら token・期限・スタッフ。失敗は apiError（401 / 429）。
-// 試行は、パスワードを確かめる前に、email ごとに直列化して数える（pg_advisory_xact_lock）。argon2 の検証は DB の接続を持たずに行う。
-func staffLogin(email, password string) loginResult {
+// 試行は、パスワードを確かめる前に、全体で直列化して数える（pg_advisory_xact_lock。数える間だけ）。argon2 の検証は DB の接続を持たずに行う。
+func staffLogin(email, password, ip string) loginResult {
 	now := utcNow()
-	eh := emailHash(email)
+	eh, ih := emailHash(email), ipHash(ip)
 	locked := inTx(func(t *tx) bool {
-		t.exec("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", eh)
-		attempts := t.one("SELECT count(*) AS n FROM staff_login_attempts WHERE email_hash = $1 AND at > $2", eh, now.Add(-loginWindow)).i("n")
-		if attempts >= loginMaxFailures {
+		t.exec("SELECT pg_advisory_xact_lock(hashtextextended('staff_login', 0))")
+		n := t.one("SELECT count(*) FILTER (WHERE email_hash = $1) AS by_email, count(*) FILTER (WHERE ip_hash = $2) AS by_ip, count(*) AS total "+
+			"FROM staff_login_attempts WHERE at > $3", eh, ih, now.Add(-loginWindow))
+		if n.i("by_email") >= loginMaxFailures || n.i("by_ip") >= loginMaxPerIP || n.i("total") >= loginMaxTotal {
 			return true
 		}
-		t.exec("INSERT INTO staff_login_attempts (email_hash, at) VALUES ($1, $2)", eh, now)
+		t.exec("INSERT INTO staff_login_attempts (email_hash, ip_hash, at) VALUES ($1, $2, $3)", eh, ih, now)
 		return false
 	})
 	if locked {

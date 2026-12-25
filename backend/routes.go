@@ -257,7 +257,7 @@ func (s *server) staffLoginH(w http.ResponseWriter, r *http.Request) {
 		password, _ = br.strField("password", strOpts{required: true, min: 1, max: 200, safe: true})
 	}
 	v.finish(br)
-	res := staffLogin(email, password)
+	res := staffLogin(email, password, clientIP(r))
 	writeJSON(w, http.StatusOK, loginOut{Token: res.token, ExpiresAt: isoTime(res.expiresAt), Staff: res.staff.public()}, nil)
 }
 

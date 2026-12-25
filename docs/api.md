@@ -17,6 +17,8 @@
 | 顧客 | 開発の既定（`AUTH_MODE=dev`）: ヘッダー `X-Dev-User: <名前>` があればその利用者、無ければ `demo-customer` | 名前は `[a-z0-9-]{1,40}`。本番相当（`APP_ENV=production`）で `AUTH_MODE=dev` なら起動を拒否する。Google ログインは後（P6） |
 | スタッフ・店長 | `POST /api/staff/login` が返す不透明トークンを `Authorization: Bearer <token>` で送る | 画面は HttpOnly Cookie `shop_order_staff` に入れ、サーバー側で付け替える。トークンはハッシュだけ保存。有効 12 時間 |
 
+**ログインの制限:** 15 分の窓で、email ごとに 5 回、接続元（IP。IPv6 は /64 ごと）ごとに 30 回、全体で 300 回（設計の既定。`backend/limits.go`）。どれかに達すると、窓が過ぎるまで 429（どの上限かは返さない）。成功すると、その email の分だけ消える。画面は、ブラウザーから受けた `X-Forwarded-For` を API へそのまま渡し、API は右から `TRUSTED_PROXY_HOPS` 番目の値を接続元とする（既定 0 = ヘッダーを見ない。Compose は 1）。**手前にプロキシの無い手元の環境では、この値は送る側が偽れる**（公開するときは、プロキシの段数に合わせる）。限界: email を狙った締め出しと、全体の上限を使った締め出し（新しいログインだけ。ログイン済みのセッションには及ばない）はできる。
+
 デモのスタッフ（`seed_demo`・`DEMO_DATA=allow` だけ）: 各店 `staff-<店の code>@oasis-cafe.example`、店長（全店）`manager@oasis-cafe.example`。パスワードは環境変数 `DEMO_STAFF_PASSWORD`（既定 `oasis-demo-pass`。ダミーで、秘密ではない）。
 
 ## 店・メニュー（既存を拡張）
@@ -75,7 +77,7 @@
 
 | API | 内容 |
 |---|---|
-| `POST /api/staff/login` `{email, password}` | `{token, expires_at, staff}`。誤りは 401 `invalid_credentials`（理由を分けない）。連続の失敗はレート制限（429 `too_many_attempts`） |
+| `POST /api/staff/login` `{email, password}` | `{token, expires_at, staff}`。誤りは 401 `invalid_credentials`（理由を分けない）。連続の失敗はレート制限（429 `too_many_attempts`。下の「ログインの制限」） |
 | `POST /api/staff/logout` | 204。トークンを無効にする |
 | `GET /api/staff/me` | `Staff` |
 | `GET /api/staff/orders?status=paid,accepted,preparing,ready&store_id=` | 自店の注文（店長は `store_id` で選ぶ。省略で全店）。古い順。顧客の個人情報は含めない |

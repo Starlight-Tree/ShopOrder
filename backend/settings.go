@@ -119,6 +119,9 @@ func orderHoursCheck() bool { return envOnOff("ORDER_HOURS_CHECK", "on") }
 
 func localUTCOffsetHours() int { return envIntRange("LOCAL_UTC_OFFSET_HOURS", "9", -12, 14) }
 
+// trustedProxyHops は、API の手前にある、信頼するプロキシの段数（X-Forwarded-For の右から数える）。既定の 0 は、ヘッダーを見ずに接続元のアドレスを使う。
+func trustedProxyHops() int { return envIntRange("TRUSTED_PROXY_HOPS", "0", 0, 10) }
+
 func dbPoolMax() int {
 	n, ok := pyIntFromString(envGet("DB_POOL_MAX", "10"))
 	if !ok {

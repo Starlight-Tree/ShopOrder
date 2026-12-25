@@ -834,3 +834,86 @@ func TestProposalWithoutLineSnapshotIsStale(t *testing.T) {
 		t.Errorf("%d %s", code, reason)
 	}
 }
+
+// ---- 接続元（IP）ごと・全体のログインの制限 ----
+
+// loginFrom は、接続元（X-Forwarded-For の最後の値。TRUSTED_PROXY_HOPS=1）を決めてログインし、応答の状態を返す。
+func (s *testShop) loginFrom(ip, email, password string) int {
+	code, _, _ := s.do("POST", "/api/staff/login", map[string]string{"X-Forwarded-For": ip}, map[string]any{"email": email, "password": password})
+	return code
+}
+
+// addLoginFailures は、別々の email の失敗を n 件、直接入れる（argon2 を n 回計算しないため）。
+func addLoginFailures(n int, at time.Time, ip func(i int) string) {
+	withTx(func(tx *tx) {
+		for i := 0; i < n; i++ {
+			tx.exec("INSERT INTO staff_login_attempts (email_hash, ip_hash, at) VALUES ($1, $2, $3)", emailHash(fmt.Sprintf("nobody-%d@oasis-cafe.example", i)), ipHash(ip(i)), at)
+		}
+	})
+}
+
+const okStaffEmail = "staff-residential-main@oasis-cafe.example"
+
+func TestStaffLoginIsLimitedPerIP(t *testing.T) {
+	s := newShop(t)
+	t.Setenv("TRUSTED_PROXY_HOPS", "1")
+	addLoginFailures(loginMaxPerIP-1, utcNow(), func(int) string { return "203.0.113.7" })
+	if code := s.loginFrom("203.0.113.7", "nobody@oasis-cafe.example", "wrong"); code != 401 {
+		t.Fatalf("上限ちょうどまでは 401: %d", code)
+	}
+	if code := s.loginFrom("203.0.113.7", okStaffEmail, goldenStaffPass); code != 429 {
+		t.Errorf("email を変えても、同じ IP は 429: %d", code)
+	}
+	if code := s.loginFrom("198.51.100.1, 203.0.113.7", okStaffEmail, goldenStaffPass); code != 429 {
+		t.Errorf("左に別の IP を書き足しても、信頼する段の値で数える: %d", code)
+	}
+	if code := s.loginFrom("203.0.113.8", okStaffEmail, goldenStaffPass); code != 200 {
+		t.Errorf("別の IP には及ばない: %d", code)
+	}
+	at := time.Now().Add(16 * time.Minute)
+	freezeClock(&at)
+	if code := s.loginFrom("203.0.113.7", okStaffEmail, goldenStaffPass); code != 200 {
+		t.Errorf("窓が過ぎれば、また試せる: %d", code)
+	}
+}
+
+func TestStaffLoginIsLimitedInTotal(t *testing.T) {
+	s := newShop(t)
+	t.Setenv("TRUSTED_PROXY_HOPS", "1")
+	addLoginFailures(loginMaxTotal, utcNow(), func(i int) string { return fmt.Sprintf("203.0.%d.%d", i/250, i%250) })
+	if code := s.loginFrom("198.51.100.1", okStaffEmail, goldenStaffPass); code != 429 {
+		t.Errorf("email も IP も違っても、全体の上限で 429: %d", code)
+	}
+	at := time.Now().Add(16 * time.Minute)
+	freezeClock(&at)
+	if code := s.loginFrom("198.51.100.1", okStaffEmail, goldenStaffPass); code != 200 {
+		t.Errorf("窓が過ぎれば、また試せる: %d", code)
+	}
+}
+
+func TestClientIPUsesOnlyTheTrustedHop(t *testing.T) {
+	for _, c := range []struct{ hops, remote, xff, want string }{
+		{"0", "192.0.2.1:1234", "203.0.113.7", "192.0.2.1"},                           // 既定: ヘッダーは見ない
+		{"1", "192.0.2.1:1234", "203.0.113.7", "203.0.113.7"},                         // 直前の 1 段が書いた値
+		{"1", "192.0.2.1:1234", "1.1.1.1, 203.0.113.7", "203.0.113.7"},                // 左の値は、だれでも書ける
+		{"2", "192.0.2.1:1234", "1.1.1.1, 203.0.113.7, 10.0.0.2", "203.0.113.7"},      // 2 段
+		{"2", "192.0.2.1:1234", "203.0.113.7", "192.0.2.1"},                           // 段が足りない
+		{"1", "192.0.2.1:1234", "", "192.0.2.1"},                                      // ヘッダーが無い
+		{"1", "192.0.2.1:1234", "unknown", "192.0.2.1"},                               // IP でない
+		{"1", "192.0.2.1:1234", "203.0.113.7:5555", "203.0.113.7"},                    // ポートつき
+		{"1", "192.0.2.1:1234", "::ffff:203.0.113.7", "203.0.113.7"},                  // IPv4 を写した IPv6
+		{"1", "192.0.2.1:1234", "2001:db8:1:2:aaaa:bbbb:cccc:dddd", "2001:db8:1:2::"}, // IPv6 は /64 まで（1 人が下位を変え放題のため）
+		{"0", "[2001:db8:1:2::5]:1234", "", "2001:db8:1:2::"},
+		{"0", "", "", ""},
+	} {
+		t.Setenv("TRUSTED_PROXY_HOPS", c.hops)
+		r := httptest.NewRequest("POST", "/api/staff/login", nil)
+		r.RemoteAddr = c.remote
+		if c.xff != "" {
+			r.Header.Set("X-Forwarded-For", c.xff)
+		}
+		if got := clientIP(r); got != c.want {
+			t.Errorf("hops=%s remote=%q xff=%q: %q（%q のはず）", c.hops, c.remote, c.xff, got, c.want)
+		}
+	}
+}

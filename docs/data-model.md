@@ -99,5 +99,5 @@
 - **`payments`:** `idempotency_key` 列は持たない（冪等は注文の確定のキーだけ。決済・状態変更の冪等キーは、本物の決済を入れるとき〔P6〕に足す）。
 - **`idempotency_keys`:** `response` は NULL 可（先にキーだけ取り、同じトランザクションの最後に入れる）。
 - **`checkout_proposals.id` は uuid**（`gen_random_uuid()`）。**`cart_items`** に `added_at`（表示順）を足し、`options jsonb` は持たない（オプションは未実装）。
-- **`staff_login_attempts`** を足した（レート制限用。email の SHA-256 と時刻だけ）。`staff_accounts.email` は小文字の CHECK つき。
+- **`staff_login_attempts`** を足した（レート制限用。email の SHA-256・接続元の IP の SHA-256〔0010。IPv4 は総当たりで戻せるので、匿名ではない〕・時刻だけ。worker が 1 日で消す）。`staff_accounts.email` は小文字の CHECK つき。
 - 外部キーはすべて `ON DELETE RESTRICT`。`seed_demo --reset` は、子から親へ（台帳は上の設定のうえで）消す。

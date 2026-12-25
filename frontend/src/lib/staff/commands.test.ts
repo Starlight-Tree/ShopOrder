@@ -33,6 +33,15 @@ describe('performLogin', () => {
     expect(calls[0]!.opts).toMatchObject({ method: 'POST', body: { email: 'staff-a@oasis-cafe.example', password: 'pw' } });
   });
 
+  it('ブラウザーの接続元（X-Forwarded-For）を API へそのまま渡す。無ければ付けない（API の IP ごとの制限が、画面のサーバーの IP で数えないように）', async () => {
+    const withIp = fakeApi(ok({ token: 't', expires_at: null, staff }));
+    await performLogin('a@b.example', 'pw', withIp.api, '203.0.113.7');
+    expect(withIp.calls[0]!.opts).toMatchObject({ forwardedFor: '203.0.113.7' });
+    const without = fakeApi(ok({ token: 't', expires_at: null, staff }));
+    await performLogin('a@b.example', 'pw', without.api, null);
+    expect(without.calls[0]!.opts).not.toHaveProperty('forwardedFor');
+  });
+
   it('401 と 429 は別の文。理由（メールが無い・パスワードが違う）は分けない', async () => {
     expect(await performLogin('a@b.example', 'x', fakeApi(ng(401, 'invalid_credentials')).api)).toEqual({ ok: false, message: MSG.loginInvalid });
     expect(await performLogin('a@b.example', 'x', fakeApi(ng(429, 'too_many_attempts')).api)).toEqual({ ok: false, message: MSG.loginTooMany });

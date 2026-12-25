@@ -13,6 +13,8 @@ const (
 	maxUnpaidOrders        = 2   // 1 人が同時に持てる、未払い（placed）の注文の数。超えたら 409
 	reasonMax              = 200 // 取消し・調整の理由の文字数
 	loginMaxFailures       = 5   // email ごとに、この窓の中で許す失敗の回数（超えたら 429）
+	loginMaxPerIP          = 30  // 接続元（IP）ごとの、同じ窓の上限（email を変えながらの総当たり。店の全員が同じ IP でも足りる数）
+	loginMaxTotal          = 300 // 全体の、同じ窓の上限（IP も変えながらの総当たり。超えると、窓が過ぎるまでスタッフの新しいログインが全員止まる）
 	loyaltyLumiPerPoint    = 100 // 会計 100 ルミごとに 1 点
 	staffOrderListLimit    = 200
 	customerOrderListLimit = 50
