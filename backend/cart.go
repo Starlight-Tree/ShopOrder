@@ -263,13 +263,14 @@ func proposalLines(lines []cartLine) string {
 	return string(marshalNoEscape(out))
 }
 
-func createProposal(t *tx, userID int, now, nowLocal time.Time) proposalOut {
+// createProposal は確定の許可証を作る。source は、画面（screen）かチャット（chat）か（確定した注文の orders.source になる）。
+func createProposal(t *tx, userID int, now, nowLocal time.Time, source string) proposalOut {
 	cart := getCart(t, userID, now, true)
 	lines := priceLines(t, cart, nowLocal)
 	total := validateCheckout(t, cart, lines, nowLocal, true)
 	expiresAt := now.Add(proposalTTL)
-	proposalID := t.one("INSERT INTO checkout_proposals (cart_id, cart_version, total_lumi, lines, expires_at, created_at) VALUES ($1, $2, $3, $4::jsonb, $5, $6) RETURNING id",
-		cart.i("id"), cart.i("version"), total, proposalLines(lines), expiresAt, now).s("id")
+	proposalID := t.one("INSERT INTO checkout_proposals (cart_id, cart_version, total_lumi, lines, source, expires_at, created_at) VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7) RETURNING id",
+		cart.i("id"), cart.i("version"), total, proposalLines(lines), source, expiresAt, now).s("id")
 	store := t.one("SELECT id, name FROM stores WHERE id = $1", cart.i("store_id"))
 	subtotal := subtotalOf(lines)
 	delivering := cart.s("fulfillment") == "delivery"

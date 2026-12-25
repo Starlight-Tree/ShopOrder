@@ -466,7 +466,7 @@ func placeOrderOnce(customerID int, key, requestHash, proposalID string) (orderO
 
 		// 2. 確定の許可証（版・期限・使用済み）
 		cart := getCart(t, customerID, now, true)
-		proposal := t.one("SELECT id, cart_version, total_lumi, expires_at, used_at FROM checkout_proposals WHERE id = $1 AND cart_id = $2 FOR UPDATE", proposalID, cart.i("id"))
+		proposal := t.one("SELECT id, cart_version, total_lumi, source, expires_at, used_at FROM checkout_proposals WHERE id = $1 AND cart_id = $2 FOR UPDATE", proposalID, cart.i("id"))
 		if proposal == nil {
 			fail(404, "proposal_not_found")
 		}
@@ -523,8 +523,8 @@ func placeOrderOnce(customerID int, key, requestHash, proposalID string) (orderO
 		pickupNo := t.one("INSERT INTO store_order_counters (store_id, business_date, last_no) VALUES ($1, $2, 1) "+
 			"ON CONFLICT (store_id, business_date) DO UPDATE SET last_no = store_order_counters.last_no + 1 RETURNING last_no", cart.i("store_id"), businessDate).i("last_no")
 		orderID := t.one("INSERT INTO orders (public_id, user_id, store_id, status, fulfillment, pickup_no, business_date, subtotal_lumi, delivery_fee_lumi, total_lumi, "+
-			"source, idempotency_key, placed_at) VALUES ($1, $2, $3, 'placed', $4, $5, $6, $7, $8, $9, 'screen', $10, $11) RETURNING id",
-			publicID, customerID, cart.i("store_id"), cart.s("fulfillment"), pickupNo, businessDate, subtotal, deliveryFee, total, key, now).i("id")
+			"source, idempotency_key, placed_at) VALUES ($1, $2, $3, 'placed', $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id",
+			publicID, customerID, cart.i("store_id"), cart.s("fulfillment"), pickupNo, businessDate, subtotal, deliveryFee, total, proposal.s("source"), key, now).i("id")
 		if quote != nil {
 			createDelivery(t, orderID, cart.i("store_id"), quote, now)
 		}

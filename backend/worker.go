@@ -1,6 +1,7 @@
 package main
 
-// worker: 30 秒ごとに、支払い期限を過ぎた注文を取り消して在庫の確保を戻す（expireStale）。宅配（P2）の模擬の進行（mockTick。既定は off）も、ここで回す。
+// worker: 30 秒ごとに、支払い期限を過ぎた注文を取り消して在庫の確保を戻す（expireStale）。宅配（P2）の模擬の進行（mockTick。既定は off）と、
+// 保存期間を過ぎた会話の削除（purgeExpiredChats）も、ここで回す。
 // 1 日 1 回、夜間に、在庫の台帳と残高を照合する（nightlyReconcile。RECONCILE_HOUR）。
 //
 //	api worker
@@ -33,6 +34,7 @@ func workerRunOnce() int {
 	restored := expireStale()
 	sweepRun()
 	mockTick(utcNow())
+	purgeExpiredChats(purgeBatch)
 	return restored
 }
 
@@ -42,7 +44,7 @@ func workerMain() int {
 		logf("設定エラー: %v", err)
 		return 1
 	}
-	if err := checkSettings(func() { reconcileHour(); localUTCOffsetHours(); idempotencySweep(); dbRole() }); err != nil {
+	if err := checkSettings(func() { reconcileHour(); localUTCOffsetHours(); idempotencySweep(); chatRetentionDays(); dbRole() }); err != nil {
 		logf("設定エラー: %v", err)
 		return 1
 	}

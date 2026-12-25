@@ -96,20 +96,22 @@ AI 店員の名前・口調は資料に無い（新設）。来店客向けの�
 | 点 | 内容 |
 |---|---|
 | ターンの先頭の `get_cart` | 表は「読み直させる」だったが、サーバーが**自動で 1 回呼ぶ**（モデルに任せず、必ず最新を見せる）。画面にカードは出さない（ツール呼び出しの記録には残る。`auto: true`） |
-| スレッドの店 | `POST /api/chat/threads` で店を**必須**にして固定する（`chat_threads.store_id` は NOT NULL。data-model.md の「null」から変更）。書き込みのツール（`set_cart_item`・`set_fulfillment`・`propose_checkout`）は、カートの店・受け取り方法をスレッドの店の店頭受け取りに合わせる（違うときだけ。版が上がる）。`get_cart` は書き換えず、`store_matches` を返す |
+| スレッドの店 | `POST /api/chat/threads` で店を**必須**にして固定する（`chat_threads.store_id` は NOT NULL。data-model.md の「null」から変更）。書き込みのツール（`set_cart_item`・`set_fulfillment`・`propose_checkout`）は、カートの店をスレッドの店に合わせる（違うときだけ。版が上がる）。同じ店なら、画面で選んだ宅配もそのまま残す。**違う店のカートだったときは、店頭受け取りから始める**（時間枠は店ごとで、住所も届けられるとは限らない）。`get_cart` は書き換えず、`store_matches` を返す |
 | `set_cart_item` の `options` | 省略した。オプションは P1 に無い（`cart_items` に列が無い） |
-| `set_fulfillment(delivery)`・`check_slots` | 固定の応答 `delivery_unavailable`（「宅配は準備中」）を返す。宅配の API（P2）は実装済みだが、チャットは未対応。対応するときは、`chat_tools.go` の `setFulfillmentTool`・`checkSlotsTool` を差し替える |
+| `set_fulfillment(delivery)`・`check_slots`（2026-12-26 から宅配に対応） | 宅配の API（P2）と同じ関数（`setCartStore`・`listSlots`）を呼ぶ。`set_fulfillment` は、省略した住所・枠を、今の選択のまま残す（締めを過ぎた枠だけ外す）。宅配をしない店は `delivery_unavailable`、届けられる住所が 1 つも無いときは `no_deliverable_address` で断り、カートは変えない。`check_slots` は、選べる枠だけを返す |
+| 住所の見せ方 | AI に渡すのは、登録済みの住所の**呼び名とエリアだけ**（`addresses`）。番地とメモは、ツールの結果に入れない。カード・保存した会話・ログにも出ない（`chat_delivery_test.go`）。住所の登録・変更は、画面だけ |
+| 住所と枠の選び方 | カードの種類は増やさず、AI の文に番号をつけて出す。選んだ結果は、`cart` と `confirm` のカードの `delivery` に出る |
 | 冪等 | `(thread_id, tool_call_id)` が UNIQUE。書き込みのツールは、同じ ID の呼び出しを 2 回実行せず、保存した結果を返す。ID は agent が `m<利用者の発話の ID>-<通し番号>` で付ける（モデルの ID に頼らない） |
 | 履歴 | モデルに渡す過去は、本文だけ（最新 20 件）。ツール結果は渡さない（ターンの先頭の `get_cart` で足りる）。「結果の無いツール呼び出し」が履歴に残る場面が無いので、DocuNavi の除去は写していない。入力ガードが拒否した発話は、伏せた文で保存する |
 | 1 スレッド 1 ターン | `chat_threads.busy_until`（期限つきの貸し出し。120 秒）。同時の発話は 409 `chat_busy`。落ちても期限で外れる |
 | 上限（設計の既定。`chat_config.go`） | 発話 500 文字・1 利用者 1 日 100 発話・1 日 20 スレッド・1 スレッド 60 発話・1 ターンでモデル 12 回・ツール 12 回・書き込み 3 回。1 日の件数は `chat_usage`（本文を持たない）で数え、スレッドを消しても戻らない |
-| 保存期間 | `CHAT_RETENTION_DAYS`（既定 30。1〜365。不正なら起動失敗）。期限を過ぎたスレッドは読めなくなり（404）、スレッドの作成のついでに消す（`purgeExpiredChats`）。**worker からは呼んでいない**（`worker.go` が他の担当と衝突しやすいため。worker に 1 行足せば定期的に消せる） |
+| 保存期間 | `CHAT_RETENTION_DAYS`（既定 30。1〜365。不正なら起動失敗）。期限を過ぎたスレッドは読めなくなり（404）、worker の巡回（30 秒ごとに 100 件まで）と、スレッドの作成のついでに消す（`purgeExpiredChats`）。API と worker には、同じ値を渡す（Compose は、両方へ渡す） |
 | カード | サーバーがツールの結果から作る（`products`・`cart`・`confirm`・`orders`・`order`）。確認カードだけに確定の操作（`action`）が付く。保存するカートのカードは最後の 1 枚だけ |
 | ストリームの形 | AI SDK の UI message stream v1 に寄せた。モデルの文は全文をガードしてから 24 文字ごとに流す（ガード前の文は画面に出ない）。実モデルでトークンごとに流すときは、DocuNavi の `StreamingOutputGuard` 相当が要る（P6） |
 | keepalive・切断 | 10 秒ごとに `: ping`。切断はステップの間で見て止める（書き込みは 1 つずつ commit 済みで矛盾は残らない）。切断は失敗として扱わない |
 | ヘッジ・フォールバック・有料キーの切替 | 持ち込んでいない（Gemini は書かない。P6） |
 | `CHAT_MODEL=gemini` | 未実装なので、起動時に明確なエラー（ログの「設定エラー」）で止まる。模擬へ黙って落とさない |
-| `orders.source` | 確定の API（P1）は `source = 'screen'` 固定で、チャット経由の確認カードから確定した注文も `screen` になる。区別したければ、`checkout_proposals` に出どころを持たせる変更が P1 の側に要る（未対応。監査 `chat_tool_calls.result` の提案 ID で、後から突き合わせはできる） |
+| `orders.source` | 確定の許可証（`checkout_proposals.source`。0014）が、画面（`screen`）かチャット（`chat`）かを持ち、確定した注文に写す。0014 より前の注文は、チャット経由でも `screen` のまま |
 | 連絡スレッド（②）の表 | 上の表の「最初から入れ」のうち、`order_messages` は作っていない（連絡スレッドは P5）。配達の状態遷移は `order_events` に入る |
 
 **確認の範囲:** 今の確認は [go-migration.md](go-migration.md)「同じであることの確かめ方」。評価は CI でも流れる（[evals/README.md](../evals/README.md)）。**確認していないこと:** 実モデル（Gemini）での挙動・ツール選択（評価は模擬モデルの配線の確認で、実モデルの代わりにならない）、`docker compose` 越しの結線、複数プロセスの API での負荷、フロントエンドとの結合（まだ無い）。

@@ -100,6 +100,32 @@ func TestReconcileReportsMismatchesWithoutChangingAnything(t *testing.T) {
 	}
 }
 
+// 保存期間を過ぎた会話は、worker の巡回で、発話・ツールの記録ごと消える。期限内の会話は残る。
+func TestWorkerDeletesExpiredChats(t *testing.T) {
+	s := newShop(t)
+	h := s.user()
+	old, fresh := s.newChat(h, "residential-main"), s.newChat(h, "residential-main")
+	old.say("オアシスブレンドのMをホットで2つ")
+	fresh.say("こんにちは")
+	withTx(func(tx *tx) {
+		tx.exec("UPDATE chat_threads SET last_activity_at = $1 WHERE id = $2", utcNow().Add(-31*24*time.Hour), old.id)
+	})
+	workerRunOnce()
+	left := func(table, column, id string) int {
+		return inTx(func(tx *tx) int {
+			return tx.one("SELECT count(*) AS n FROM "+table+" WHERE "+column+"::text = $1", id).i("n")
+		})
+	}
+	for table, column := range map[string]string{"chat_threads": "id", "chat_messages": "thread_id", "chat_tool_calls": "thread_id"} {
+		if n := left(table, column, old.id); n != 0 {
+			t.Errorf("%s: 期限切れの行が %d 件残った", table, n)
+		}
+		if left(table, column, fresh.id) == 0 {
+			t.Errorf("%s: 期限内の会話まで消えた", table)
+		}
+	}
+}
+
 // ---- 冪等キーの掃除 ----
 
 func TestIdempotencyKeysAreSweptOnlyWhenEnabledAndOld(t *testing.T) {

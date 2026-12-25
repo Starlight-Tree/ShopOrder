@@ -40,7 +40,7 @@
 | `users` | id, auth_user_id, display_name 🔒, email 🔒, loyalty_points, created_at | 顧客。Better Auth の `auth_user` に結ぶ（JobNavi と同じ） |
 | `addresses` | id, user_id, label, area_code, line 🔒, note 🔒 | 宅配先。完了から N か月で消す（設定値） |
 | `carts` / `cart_items` | cart: user_id UNIQUE, store_id, fulfillment, version。item: variant_id, qty, options jsonb | 下書き。**変更のたびに `version` を上げる**。チャットも画面も同じカートを操作する |
-| `checkout_proposals` | id, cart_id, cart_version, total_lumi, lines jsonb, expires_at, used_at null | 確定ボタンの許可証。カートの版・合計・行ごとの単価（`lines`。0009）・期限に結び付き、どれかが変われば無効（[chat.md](chat.md)） |
+| `checkout_proposals` | id, cart_id, cart_version, total_lumi, lines jsonb, source（screen / chat）, expires_at, used_at null | 確定ボタンの許可証。カートの版・合計・行ごとの単価（`lines`。0009）・期限に結び付き、どれかが変われば無効（[chat.md](chat.md)）。`source`（0014）は、確定した注文の `orders.source` に写す |
 | `orders` | id, public_id, user_id, store_id, status, fulfillment（pickup / delivery）, business_date, subtotal_lumi, delivery_fee_lumi, total_lumi, placed_at, ready_at, completed_at, source（screen / chat）, idempotency_key | `UNIQUE (user_id, idempotency_key)`。`business_date` は店の締めで決め、UTC に依存しない |
 | `order_items` | id, order_id, variant_id, name_snapshot, unit_price_lumi, qty, options jsonb, line_total_lumi | **単価と名前のスナップショット**。価格を後で変えても過去の注文は変わらない |
 | `order_events` | id, order_id, from_status, to_status, actor_type, actor_id, reason, at | 状態遷移の履歴。配達の所要時間・追跡画面・連絡スレッドの元 |

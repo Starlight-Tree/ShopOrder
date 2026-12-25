@@ -67,7 +67,7 @@ Compose・Dockerfile・CI のイメージは、`タグ@sha256:…` で固定す�
 | 対象 | コマンド | 前提 |
 |---|---|---|
 | バックエンド | `cd backend && TEST_DATABASE_URL=<URL> go test -race -count=1 ./...` | 使い捨ての Postgres 17。Go（`backend/go.mod` の版以上）。旧 Python の API の応答（`testdata/golden_api.json`）の再生・チャットの評価（`eval_test.go`）を含む |
-| 評価（チャット） | 上のバックエンドのテストに含まれる（`backend/eval_test.go`。golden set 25 件と安全の評価。実 API は呼ばない）。単独なら `go test -run TestEval ./...` | 同上（[evals/README.md](../evals/README.md)） |
+| 評価（チャット） | 上のバックエンドのテストに含まれる（`backend/eval_test.go`。golden set 32 件と安全の評価。実 API は呼ばない）。単独なら `go test -run TestEval ./...` | 同上（[evals/README.md](../evals/README.md)） |
 | フロントエンド | `cd frontend && npm ci && npm test && npm run build && npm run typecheck` | Node 24。`typecheck` は `build` の後 |
 | E2E（実ブラウザー） | `cd frontend && npm run test:e2e` | Playwright（Chromium）。**開発コンテナで流す。** 使い捨ての `test-db` に `shop_order_e2e` を作り直し、API（`go run . e2e-server`。ダミーの履歴 90 日つき。ポート 8401）と画面（`next build` → `next start`。ポート 3401）を立てる。Go と `TEST_DATABASE_URL` が要る。Chromium は、コンテナの作成時に `.devcontainer/install-playwright.sh` が取得する（`~/.cache/ms-playwright`。ボリューム `shoporder-playwright-browsers` なので、作り直しても残る）。決済・配達・通知・チャットは模擬で、実 API は呼ばない |
 | まとめて | `scripts/verify.sh [backend\|frontend\|e2e\|lint\|all]` | 依存は先に入れておく（インストールはしない）。バックエンドと E2E の段は、`TEST_DATABASE_URL` を環境変数で渡さないか、そのホストが localhost・127.0.0.1・[::1] 以外だと「未実行」（使い捨てのサーバーなら、`VERIFY_ALLOW_REMOTE_DB` にそのホスト名を入れて解除。完全一致）。終了コード: 0 = すべて合格 / 1 = 失敗あり / 2 = 未実行がある / 64 = 引数の誤り |

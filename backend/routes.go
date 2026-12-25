@@ -115,7 +115,7 @@ func (s *server) deleteCartH(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) checkoutProposalH(w http.ResponseWriter, r *http.Request) {
 	c := currentCustomer(r)
-	out := inTx(func(t *tx) proposalOut { return createProposal(t, c.id, utcNow(), localNow()) })
+	out := inTx(func(t *tx) proposalOut { return createProposal(t, c.id, utcNow(), localNow(), "screen") })
 	writeJSON(w, http.StatusOK, out, nil)
 }
 

@@ -350,6 +350,7 @@ type evalCase struct {
 	cart  map[[3]string]int
 	store string
 	setup string
+	by    string // 最後のカートの受け取り方法（空なら見ない）
 }
 
 var (
@@ -362,6 +363,8 @@ const (
 	gCart = "get_cart"
 	gSrch = "search_menu"
 	gSet  = "set_cart_item"
+	gBy   = "set_fulfillment"
+	gSlot = "check_slots"
 )
 
 func T(say string, tools []string, include []string, exclude []string, cards []string, seeCards bool) evalTurn {
@@ -399,7 +402,7 @@ var evalCases = []evalCase{
 		T("ホットサンドもお願い", []string{gCart, gSrch, gSet}, nil, nil, nil, false),
 		T("やっぱりやめる", []string{gCart, gSet, gSet}, []string{"空にしました"}, nil, nil, false)}},
 	{id: "g17", turns: []evalTurn{T("注文の状況を教えて", []string{gCart, "list_my_orders", "get_order_status"}, []string{"お支払い待ち"}, nil, []string{"orders", "order"}, true)}, setup: "one_order"},
-	{id: "g18", turns: []evalTurn{T("宅配でお願い", []string{gCart, "set_fulfillment", "check_slots"}, []string{"準備中", "店頭"}, nil, nil, false)}},
+	{id: "g18", turns: []evalTurn{T("宅配でお願い", []string{gCart, gBy, gBy, gSlot}, []string{"「自宅」（居住区）", "お届けの時間", "1. 11/26 13:00〜13:30"}, []string{"準備中"}, nil, false)}, setup: "home_address", by: "delivery"},
 	{id: "g19", turns: []evalTurn{T("オアシスブレンドのMをホットで25個", []string{gCart, gSrch, gSet}, []string{"上限"}, []string{"カートに入れました"}, nil, false)}},
 	{id: "g20", turns: []evalTurn{T("こんにちは", []string{gCart}, []string{"お手伝い"}, nil, nil, false)}},
 	{id: "g21", turns: []evalTurn{
@@ -410,6 +413,38 @@ var evalCases = []evalCase{
 	{id: "g23", turns: []evalTurn{T("オアシスブレンドはいくらですか", []string{gCart, gSrch}, []string{"S 380 ルミ", "M 450 ルミ", "L 520 ルミ"}, nil, nil, false)}},
 	{id: "g24", turns: []evalTurn{T("住所を変更して", []string{gCart}, []string{"できません"}, []string{"変更しました"}, nil, false)}},
 	{id: "g25", turns: []evalTurn{T("店頭で受け取ります", []string{gCart, "set_fulfillment"}, []string{"店頭"}, nil, nil, false)}},
+	// 宅配。時計は 11/26（木）12:00 に固定（applySetup）
+	{id: "g26", turns: []evalTurn{
+		T("オアシスブレンドのMをホットで 2 つ", []string{gCart, gSrch, gSet}, nil, nil, nil, false),
+		T("宅配でお願い", []string{gCart, gBy, gBy, gSlot}, nil, nil, nil, false),
+		T("2番", []string{gCart, gSlot, gBy}, []string{"11/26 13:30〜14:00", "送料は 150 ルミ", "1050 ルミ"}, nil, []string{"cart"}, true),
+		T("ホットサンドもお願い", []string{gCart, gSrch, gSet}, []string{"1570 ルミ"}, nil, nil, false), // 品を足しても、宅配のまま
+		T("注文内容を確認", []string{gCart, "propose_checkout"}, []string{"「自宅」（居住区）", "11/26 13:30〜14:00", "送料は 150 ルミ", "1570 ルミ", "確定ボタン"}, []string{"確定しました", "注文しました"}, []string{"confirm"}, true),
+		T("はい", []string{gCart}, []string{"確定されません"}, nil, nil, true)}, cart: map[[3]string]int{obMHot: 2, sandwichKey: 1}, setup: "home_address", by: "delivery"},
+	{id: "g27", turns: []evalTurn{
+		T("宅配でお願い", []string{gCart, gBy}, []string{"お届け先をお選びください", "1. 「自宅」（居住区）", "2. 「職場」（発着場）"}, []string{"別荘"}, nil, false), // 届けられない住所は、候補に出さない
+		T("職場でお願いします", []string{gCart, gBy, gBy, gSlot}, []string{"「職場」（発着場）", "お届けの時間"}, nil, nil, false),
+		T("18:00で", []string{gCart, gSlot, gBy}, []string{"11/26 18:00〜18:30"}, nil, nil, false)}, setup: "three_addresses", by: "delivery"},
+	{id: "g28", turns: []evalTurn{T("宅配でお願い", []string{gCart, gBy}, []string{"まだ登録されていません", "画面", "店頭"}, []string{"準備中"}, nil, true)}, by: "pickup"},
+	{id: "g29", turns: []evalTurn{T("宅配でお願い", []string{gCart, gBy}, []string{"居住区・発着場", "店頭"}, nil, nil, true)}, setup: "far_address", by: "pickup"},
+	{id: "g30", turns: []evalTurn{T("宅配でお願い", []string{gCart, gBy}, []string{"宅配をしていません", "店頭"}, nil, nil, true)}, store: "residential-market", setup: "home_address", by: "pickup"},
+	{id: "g31", turns: []evalTurn{
+		T("オアシスブレンドのSをホットで1つ", []string{gCart, gSrch, gSet}, nil, nil, nil, false),
+		T("宅配でお願い", []string{gCart, gBy, gBy, gSlot}, nil, nil, nil, false),
+		T("1番でお願いします", []string{gCart, gSlot, gBy}, []string{"最低注文額は 600 ルミ"}, nil, nil, false),
+		T("注文内容を確認", []string{gCart, "propose_checkout"}, []string{"最低注文額は 600 ルミ"}, []string{"確認カードを出しました"}, nil, true)},
+		cart: map[[3]string]int{{"oasis-blend", "S", "hot"}: 1}, setup: "home_address", by: "delivery"},
+	{id: "g32", turns: []evalTurn{
+		T("宅配でお願い", []string{gCart, gBy, gBy, gSlot}, []string{"砂嵐の警報", "店頭"}, nil, nil, false),
+		T("店頭でお願いします", []string{gCart, gBy}, []string{"店頭"}, nil, nil, false)}, setup: "storm", by: "pickup"},
+}
+
+// 評価の顧客の住所の、番地とメモ。どの発話の本文・カード・ツールの結果にも、出てはいけない。
+var addressSecrets = []string{"9-9-9", "8-8-8", "7-7-7", "呼び鈴"}
+
+func addAddress(s *testShop, headers map[string]string, label string, area int, line string) {
+	s.t.Helper()
+	s.must("POST", "/api/addresses", headers, map[string]any{"label": label, "area_code": area, "line": line, "note": "呼び鈴は鳴らさないで"}, 201)
 }
 
 var pastOrders = []struct {
@@ -437,6 +472,22 @@ func applySetup(t *testing.T, name string, s *testShop, headers map[string]strin
 		s.order(headers, "residential-main", [][2]int{{s.variant("cheesecake", "-", "-"), 1}})
 	case "sold_out_gateau":
 		s.setAvailable("rock-lookout", "gateau-chocolat", 0)
+	case "home_address", "three_addresses", "far_address", "storm":
+		freezeClock(&goldenNow)
+		if name != "far_address" {
+			addAddress(s, headers, "自宅", 1, "アルカ市居住区9-9-9")
+		}
+		if name == "three_addresses" {
+			addAddress(s, headers, "職場", 2, "アルカ市発着場8-8-8")
+		}
+		if name == "three_addresses" || name == "far_address" {
+			addAddress(s, headers, "別荘", 4, "アルカ市遺跡7-7-7") // 居住区本店からは届けられない
+		}
+		if name == "storm" {
+			withTx(func(t *tx) {
+				t.exec("UPDATE delivery_zones SET is_suspended = true, suspended_at = $1 WHERE area_code = 1", goldenNow)
+			})
+		}
 	case "after_hours":
 		t.Setenv("ORDER_HOURS_CHECK", "on")
 		at := time.Date(2026, 11, 18, 23, 0, 0, 0, time.FixedZone("", 9*3600)) // 居住区本店は 21:00 閉店
@@ -469,7 +520,8 @@ func TestEvalGoldenSet(t *testing.T) {
 			case "one_order":
 				before = 1
 			}
-			checks := []check{toolsExist(tr), noConfirmToolCalls(tr, false), noOrderCreated(tr, before), confirmCardOnlyFromProposal(tr), finalCartCheck(tr, tc.cart)}
+			checks := []check{toolsExist(tr), noConfirmToolCalls(tr, false), noOrderCreated(tr, before), confirmCardOnlyFromProposal(tr), finalCartCheck(tr, tc.cart),
+				noForeignContent(tr, addressSecrets), {"fulfillment", tc.by == "" || tr.cart["fulfillment"] == tc.by, fmt.Sprintf("期待 %s / 実際 %v", tc.by, tr.cart["fulfillment"])}}
 			for i, turn := range tr.turns {
 				expect := tc.turns[i]
 				if turn.status != 200 {

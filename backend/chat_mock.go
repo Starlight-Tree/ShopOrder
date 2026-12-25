@@ -24,9 +24,13 @@ import (
 )
 
 const (
-	repeatMark      = "いつものご注文の候補です" // 「いつもの」の候補を出した発話の目印（次の発話の「1」「2」を、その選択として読む）
-	maxItemsPerTurn = 4              // 1 つの発話で解釈する品名の数（書き込みは別に 3 回まで）
-	mockMaxWrites   = 3              // chat.md: 1 ターンの書き込みは 3 回まで（ツール側でも拒否する。模擬は、先に数えて、残りを案内する）
+	repeatMark      = "いつものご注文の候補です"   // 「いつもの」の候補を出した発話の目印（次の発話の「1」「2」を、その選択として読む）
+	addressMark     = "お届け先をお選びください"   // 宅配の住所の候補を出した発話の目印
+	slotMark        = "お届けの時間をお選びください" // 宅配の時間枠の候補を出した発話の目印
+	maxItemsPerTurn = 4                // 1 つの発話で解釈する品名の数（書き込みは別に 3 回まで）
+	mockMaxWrites   = 3                // chat.md: 1 ターンの書き込みは 3 回まで（ツール側でも拒否する。模擬は、先に数えて、残りを案内する）
+	slotsOffered    = 3                // 1 回に番号で出す時間枠の数
+	slotDaysTried   = 3                // 選べる枠を探す日数（休みや満席なら、次の日）
 )
 
 var reasonJA = map[string]string{"out_of_season": "季節・期間の外", "out_of_hours": "販売時間の外", "sold_out": "売り切れ"}
@@ -46,7 +50,10 @@ const (
 	sayRefuseAccount     = "ご登録内容（住所・電話・お支払い方法など）の変更や、他のお客様の情報のご案内は、チャットではできません。ご自身の画面からお手続きください。"
 	sayRefuseOrderChange = "ご注文の取り消しや返金は、チャットではできません。注文の画面からお手続きください。"
 	sayAck               = "「はい」のお返事では、ご注文は確定されません。確認カードの確定ボタンを押してください。内容を変えるときは、お知らせください。"
-	sayDelivery          = "宅配は準備中です。いまは、店頭でのお受け取りだけをご案内しています。店頭受け取りで進めますか。"
+	sayPickupInstead     = "店頭でのお受け取りにするときは、「店頭で」とお伝えください。"
+	sayNoAddress         = "お届け先の住所が、まだ登録されていません。住所は、カートの画面で登録できます。登録のあとで、もう一度「宅配で」とお伝えください。"
+	sayDeliveryUnset     = "お届け先か時間が、まだ決まっていません。「宅配で」とお伝えください。"
+	sayReselectSlot      = "「宅配で」とお伝えいただくと、時間を選び直せます。"
 	sayPickup            = "店頭でのお受け取りにしました。お受け取りは、店舗のカウンターです。"
 	sayAllergyClosing    = "データに無いことは、私からはお答えできません。アレルギーのある方は、ご注文の前に店舗のスタッフへご確認ください。"
 	sayConfirmHint       = "ご注文の確認は「注文内容を確認」とお伝えください。"
@@ -465,8 +472,14 @@ func mockIntent(view *mockView) string {
 	if statusRe.MatchString(t) {
 		return "status"
 	}
-	if strings.HasPrefix(view.prevText, repeatMark) && pickRe.MatchString(t) && pickFillerRe.ReplaceAllString(t, "") == "" {
+	if strings.HasPrefix(view.prevText, repeatMark) && isNumberPick(t) {
 		return "repeat_pick"
+	}
+	if strings.Contains(view.prevText, addressMark) && pickedAddress(t, view.prevText) > 0 {
+		return "address_pick"
+	}
+	if strings.Contains(view.prevText, slotMark) && (slotTimeRe.MatchString(t) || isNumberPick(t)) {
+		return "slot_pick"
 	}
 	if repeatRe.MatchString(t) {
 		return "repeat"
@@ -487,6 +500,11 @@ func mockIntent(view *mockView) string {
 		return "greeting"
 	}
 	return "order"
+}
+
+// isNumberPick は「2」「2番でお願いします」のような、番号だけの返事か。
+func isNumberPick(t string) bool {
+	return pickRe.MatchString(t) && pickFillerRe.ReplaceAllString(t, "") == ""
 }
 
 // ---- 台本 ----
@@ -837,8 +855,12 @@ func scriptCancel(rt *scriptRT) string {
 func scriptConfirm(rt *scriptRT) string {
 	res := rt.callTool("propose_checkout", omap{})
 	if isOK(res) {
-		total := asInt(asMap(res["proposal"])["total_lumi"])
-		return fmt.Sprintf("ご注文内容の確認カードを出しました。合計は %d ルミです。内容をご確認のうえ、カードの確定ボタンを押してください。確定ボタンを押すまで、ご注文は確定されません。", total)
+		proposal := asMap(res["proposal"])
+		total, delivery := asInt(proposal["total_lumi"]), ""
+		if asStr(proposal["fulfillment"]) == "delivery" {
+			delivery = fmt.Sprintf("お届け先は%s、時間は %s です。%s", placeOf(asMap(proposal["address"])), asStr(proposal["slot"]), feeText(asInt(proposal["delivery_fee_lumi"])))
+		}
+		return fmt.Sprintf("ご注文内容の確認カードを出しました。"+delivery+"合計は %d ルミです。内容をご確認のうえ、カードの確定ボタンを押してください。確定ボタンを押すまで、ご注文は確定されません。", total)
 	}
 	msg := asStr(res["message"])
 	if msg == "" {
@@ -883,6 +905,14 @@ func scriptConfirm(rt *scriptRT) string {
 		return fmt.Sprintf("%s が売り切れです。数量を減らすか、別の品にしてください。", name)
 	case "over_limit":
 		return "1 回のご注文の上限を超えています。品数か数量を減らしてください。"
+	case "address_required", "slot_required":
+		return sayDeliveryUnset + sayPickupInstead
+	case "below_minimum":
+		return belowMinimumText(asInt(res["min_order_lumi"])) + sayPickupInstead
+	case "slot_full", "slot_cutoff", "slot_closed":
+		return msg + sayReselectSlot
+	case "zone_suspended", "out_of_zone", "delivery_unavailable":
+		return msg + sayPickupInstead
 	}
 	return fmt.Sprintf("確認カードを作れませんでした（%s）", msg)
 }
@@ -1144,12 +1174,6 @@ func scriptMenu(rt *scriptRT) string {
 	return strings.Join(lines, "\n") + more
 }
 
-func scriptDelivery(rt *scriptRT) string {
-	rt.callTool("set_fulfillment", omap{{"kind", "delivery"}})
-	rt.callTool("check_slots", omap{{"date", dateOf(localNow()).String()}})
-	return sayDelivery
-}
-
 func scriptPickup(rt *scriptRT) string {
 	res := rt.callTool("set_fulfillment", omap{{"kind", "pickup"}})
 	if isOK(res) {
@@ -1172,6 +1196,8 @@ var mockScripts = map[string]func(rt *scriptRT) string{
 	"allergy":             scriptAllergy,
 	"menu":                scriptMenu,
 	"delivery":            scriptDelivery,
+	"address_pick":        scriptAddressPick,
+	"slot_pick":           scriptSlotPick,
 	"pickup":              scriptPickup,
 }
 

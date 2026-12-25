@@ -446,6 +446,6 @@ error                  {errorText}                                              
 
 ### ツール（AI に見せるもの）
 
-`search_menu`・`get_item`・`get_cart`・`set_cart_item`・`set_fulfillment`・`check_slots`・`propose_checkout`・`list_my_orders`・`get_order_status` の 9 つだけ（[chat.md](chat.md)「ツール」）。引数に `user_id`・`store_id` は無く、余分な引数は拒否する。1 ターンの書き込み（`set_cart_item`・`set_fulfillment`・`propose_checkout`）は 3 回まで。宅配（`set_fulfillment` の `delivery`・`check_slots`）は、チャットではまだ使えず、`delivery_unavailable` を返す（宅配の API〔P2〕は実装済み）。ツール呼び出しは `chat_tool_calls` に残る（名前・引数・状態 `ok` / `error` / `rejected`・結果・カートの版の前後）。
+`search_menu`・`get_item`・`get_cart`・`set_cart_item`・`set_fulfillment`・`check_slots`・`propose_checkout`・`list_my_orders`・`get_order_status` の 9 つだけ（[chat.md](chat.md)「ツール」）。引数に `user_id`・`store_id` は無く、余分な引数は拒否する。1 ターンの書き込み（`set_cart_item`・`set_fulfillment`・`propose_checkout`）は 3 回まで。宅配（`set_fulfillment` の `delivery`・`check_slots`）は、「宅配（P2）」と同じ検査を通る。AI に見せる住所は、呼び名とエリアだけ（番地とメモは渡さない）。チャットの確認カードから確定した注文は、`orders.source` が `chat` になる（応答には出ない）。ツール呼び出しは `chat_tool_calls` に残る（名前・引数・状態 `ok` / `error` / `rejected`・結果・カートの版の前後）。
 
 **状態（2026-11-21 に実装。その後の変更に合わせて更新）:** 上のすべてをバックエンドに実装した。実モデルは未接続（`CHAT_MODEL=mock`。`gemini` は起動時にエラー）。

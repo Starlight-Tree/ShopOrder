@@ -5,6 +5,7 @@ package main
 //   - ツールは、REST と同じサービス関数（cart.go・orders.go・rules.go・inventory.go）を呼ぶ。チャット専用の抜け道を作らない
 //   - 利用者・店は、turnContext（スレッドから決めた値）から取る。ツールの引数に user_id・store_id を持たせない（引数は未知の項目を禁止して検証する）
 //   - 他人の注文は、存在しない注文と同じ not_found（存在を教えない）
+//   - 住所は、呼び名とエリアだけを見せる。番地（line）とメモ（note）は、結果にもカードにも入れない。住所の登録・変更は画面だけ
 //   - ツール結果は信頼できないデータ: 商品名・説明などの文字列は scrubUntrusted を通し、モデルには wrapUntrusted の包みで渡す
 //   - 書き込み（set_cart_item・set_fulfillment・propose_checkout）は、1 回の DB トランザクションで、監査（chat_tool_calls）の行と一緒に commit する。
 //     (thread_id, tool_call_id) で冪等にする。1 ターンの書き込みは 3 回まで
@@ -13,7 +14,9 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -27,12 +30,12 @@ var scrubText = scrubUntrusted
 
 // toolMessages はツール自身のエラー（apiError にならないもの）の固定の文。
 var toolMessages = map[string]string{
-	"unknown_tool":         "そのツールは使えません。",
-	"invalid_arguments":    "引数が正しくありません。",
-	"write_limit":          fmt.Sprintf("1 回の応答で変更できるのは %d 回までです。", maxWritesPerTurn),
-	"delivery_unavailable": "宅配は準備中です。今は店頭での受け取りだけです。",
-	"item_not_found":       "その品は見つかりません。",
-	"pickup_takes_no_slot": "店頭での受け取りに、住所や枠は要りません。",
+	"unknown_tool":           "そのツールは使えません。",
+	"invalid_arguments":      "引数が正しくありません。",
+	"write_limit":            fmt.Sprintf("1 回の応答で変更できるのは %d 回までです。", maxWritesPerTurn),
+	"item_not_found":         "その品は見つかりません。",
+	"pickup_takes_no_slot":   "店頭での受け取りに、住所や枠は要りません。",
+	"no_deliverable_address": "この店から届けられる住所が、登録されていません。住所の登録は、画面でお願いします。",
 }
 
 // statusLabels は注文の状態の言い方。「確定しました」「受付済み」のような、確定を言い切る文面と区別のつかない語は避ける。
@@ -109,6 +112,8 @@ func fromAPIError(e *apiError) toolResult {
 			extra["closed_reason"] = x.Value
 		case "variant_ids":
 			extra["variant_ids"] = x.Value
+		case "min_order_lumi":
+			extra["min_order_lumi"] = x.Value
 		case "item_name":
 			if p, ok := x.Value.(*string); ok && p != nil {
 				extra["item_name"] = scrubText(*p, 0)
@@ -564,6 +569,9 @@ func cartPayload(cart cartOut) map[string]any {
 		lm := asMap(l)
 		lm["name"] = scrubText(asStr(lm["name"]), 0)
 	}
+	if address := asMap(asMap(m["delivery"])["address"]); address != nil { // 呼び名は、お客様が書いた文字列
+		address["label"] = scrubText(asStr(address["label"]), 0)
+	}
 	return m
 }
 
@@ -571,10 +579,11 @@ func cartSummary(cart cartOut) string {
 	return fmt.Sprintf("v%d lines=%d total=%d", cart.Version, len(cart.Lines), cart.TotalLumi)
 }
 
-// syncStore はカートの店・受け取り方法を、スレッドで固定した店の店頭受け取りに合わせる（違うときだけ。版が上がる）。
+// syncStore はカートの店を、スレッドで固定した店に合わせる（違うときだけ。版が上がる）。同じ店なら、宅配の選択も、そのまま残す。
+// 違う店のカートだったときは、店頭受け取りから始める（時間枠は店ごとで、住所も、届けられるとは限らない）。
 func syncStore(t *tx, ctx *turnContext, now, local time.Time) {
 	row := getCart(t, ctx.userID, now, true)
-	if row.isNull("store_id") || row.i("store_id") != ctx.storeID || row.s("fulfillment") != "pickup" {
+	if row.isNull("store_id") || row.i("store_id") != ctx.storeID {
 		setCartStore(t, ctx.userID, &ctx.storeID, "pickup", now, local, nil, nil)
 	}
 }
@@ -610,7 +619,7 @@ func setCartItemTool(t *tx, ctx *turnContext, args any, now, local time.Time) to
 func setFulfillmentTool(t *tx, ctx *turnContext, args any, now, local time.Time) toolResult {
 	a := args.(setFulfillmentArgs)
 	if a.kind == "delivery" {
-		return failResult("delivery_unavailable", "error", nil) // 宅配は P2。いまは固定の応答（書き込まない）
+		return setDelivery(t, ctx, a, now, local)
 	}
 	if a.addressID != nil || a.slotID != nil {
 		return failResult("pickup_takes_no_slot", "error", nil)
@@ -626,28 +635,115 @@ func setFulfillmentTool(t *tx, ctx *turnContext, args any, now, local time.Time)
 	return withVersions(okResult(cartSummary(cart), map[string]any{"cart": cartPayload(cart)}, []any{omap{{"kind", "cart"}, {"cart", cart}}}), before, cart.Version)
 }
 
+// setDelivery は宅配にして、住所と時間枠を選ぶ。省略した項目は、今の選択のまま（もう選べない枠は外す）。届けられる住所が 1 つも無ければ、カートを変えずに断る。
+func setDelivery(t *tx, ctx *turnContext, a setFulfillmentArgs, now, local time.Time) toolResult {
+	zones := storeZoneIDs(t, ctx.storeID)
+	if len(zones) == 0 {
+		return failResult("delivery_unavailable", "error", nil)
+	}
+	addresses, deliverable := []any{}, map[int]bool{}
+	for _, r := range t.all("SELECT a.id, a.label, ar.name AS area, z.id AS zone_id FROM addresses a JOIN areas ar ON ar.code = a.area_code "+
+		"LEFT JOIN delivery_zones z ON z.area_code = a.area_code WHERE a.user_id = $1 ORDER BY a.id", ctx.userID) { // 番地とメモは、読まない
+		ok := !r.isNull("zone_id") && zones[r.i("zone_id")]
+		deliverable[r.i("id")] = ok
+		addresses = append(addresses, map[string]any{"address_id": r.i("id"), "label": scrubText(r.s("label"), 0), "area": r.s("area"), "deliverable": ok})
+	}
+	// カートの行は、ここではロックしない（setCartStore が、住所 → カートの順に取る。cart.go）
+	row := getCart(t, ctx.userID, now, false)
+	before := row.i("version")
+	unchanged := false
+	if !row.isNull("store_id") && row.i("store_id") == ctx.storeID && row.s("fulfillment") == "delivery" {
+		oldAddress, oldSlot := row.iN("address_id"), row.iN("slot_id")
+		if a.addressID == nil && oldAddress != nil && deliverable[*oldAddress] {
+			a.addressID = oldAddress
+		}
+		if a.slotID == nil && oldSlot != nil {
+			if slot := loadSlot(t, *oldSlot); slot != nil && slotIssue(t, slot, now) == nil {
+				a.slotID = oldSlot
+			}
+		}
+		unchanged = sameInt(a.addressID, oldAddress) && sameInt(a.slotID, oldSlot)
+	}
+	if a.addressID == nil && !slices.Contains(slices.Collect(maps.Values(deliverable)), true) {
+		areas := []any{}
+		for _, z := range listZones(t, &ctx.storeID) {
+			areas = append(areas, z.Name)
+		}
+		return failResult("no_deliverable_address", "error", map[string]any{"addresses": addresses, "delivery_areas": areas})
+	}
+	var cart cartOut
+	if unchanged {
+		cart = readCart(t, ctx.userID, now, local) // すでにその状態なら、何も書かない（二重実行しても同じ）
+	} else {
+		cart = setCartStore(t, ctx.userID, &ctx.storeID, "delivery", now, local, a.addressID, a.slotID) // 他人の住所・区画の外・選べない枠は、ここで断られる
+	}
+	return withVersions(okResult(cartSummary(cart), map[string]any{"cart": cartPayload(cart), "addresses": addresses}, []any{omap{{"kind", "cart"}, {"cart", cart}}}), before, cart.Version)
+}
+
+func sameInt(a, b *int) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
+
+// checkSlotsTool はその日に選べる時間枠。カートで住所を選んでいれば、その区画の砂嵐の警報も見る。
 func checkSlotsTool(t *tx, ctx *turnContext, args any, now, local time.Time) toolResult {
-	return failResult("delivery_unavailable", "error", nil) // 宅配の時間枠は P2。それまでは、準備中を返す
+	day, _ := parseDate(args.(checkSlotsArgs).date)
+	var zoneID *int
+	if row := getCart(t, ctx.userID, now, false); !row.isNull("address_id") {
+		if z := t.one("SELECT z.id FROM addresses a JOIN delivery_zones z ON z.area_code = a.area_code WHERE a.id = $1", row.i("address_id")); z != nil {
+			zoneID = z.iN("id")
+		}
+	}
+	list := listSlots(t, requireStore(t, ctx.storeID), day, zoneID, now)
+	payload := map[string]any{"date": list.Date, "reason": nil}
+	if list.Reason != nil {
+		if *list.Reason == "delivery_unavailable" {
+			return failResult("delivery_unavailable", "error", nil)
+		}
+		payload["reason"] = *list.Reason
+	}
+	slots := []any{}
+	for _, s := range list.Slots {
+		if s.Available {
+			slots = append(slots, map[string]any{"slot_id": s.ID, "label": slotLabel(s.StartsAt, s.EndsAt), "remaining": s.Remaining})
+		}
+	}
+	payload["slots"] = slots
+	return okResult(fmt.Sprintf("slots=%d", len(slots)), payload, nil)
+}
+
+// slotLabel は時間枠の言い方（店のローカル時刻。例: 12/1 18:00〜18:30）。引数は、応答の形の時刻（UTC の ISO 8601）。
+func slotLabel(startsAt, endsAt string) string {
+	zone := localZone(localUTCOffsetHours())
+	start, err1 := time.Parse(time.RFC3339, startsAt)
+	end, err2 := time.Parse(time.RFC3339, endsAt)
+	if err1 != nil || err2 != nil {
+		return ""
+	}
+	return start.In(zone).Format("1/2 15:04") + "〜" + end.In(zone).Format("15:04")
 }
 
 // proposeCheckoutTool は検証して checkout_proposal を作り、確認カードを返す。**確定はしない**（確定は画面の確定ボタン → POST /api/orders だけ）。
 func proposeCheckoutTool(t *tx, ctx *turnContext, args any, now, local time.Time) toolResult {
 	before := cartVersion(t, ctx, now)
 	syncStore(t, ctx, now, local)
-	proposal := createProposal(t, ctx.userID, now, local) // 失敗は apiError（cart_empty・store_closed・sold_out など）
+	proposal := createProposal(t, ctx.userID, now, local, "chat") // 失敗は apiError（cart_empty・store_closed・sold_out・slot_full など）
 	lines := make([]any, len(proposal.Lines))
 	for i, l := range plainMap(proposal)["lines"].([]any) {
 		lm := asMap(l)
 		lm["name"] = scrubText(asStr(lm["name"]), 0)
 		lines[i] = lm
 	}
+	view := map[string]any{
+		"id": proposal.ID, "cart_version": proposal.CartVersion, "total_lumi": proposal.TotalLumi, "expires_at": proposal.ExpiresAt,
+		"store": map[string]any{"id": proposal.Store.ID, "name": scrubText(proposal.Store.Name, 0)},
+		"lines": lines, "fulfillment": proposal.Fulfillment,
+	}
+	if d := proposal.Delivery; d != nil && d.Address != nil && d.Slot != nil {
+		view["subtotal_lumi"], view["delivery_fee_lumi"] = proposal.SubtotalLumi, proposal.DeliveryFeeLumi
+		view["address"] = map[string]any{"label": scrubText(d.Address.Label, 0), "area": d.Address.AreaName}
+		view["slot"] = slotLabel(d.Slot.StartsAt, d.Slot.EndsAt)
+	}
 	payload := map[string]any{
-		"proposal": map[string]any{
-			"id": proposal.ID, "cart_version": proposal.CartVersion, "total_lumi": proposal.TotalLumi, "expires_at": proposal.ExpiresAt,
-			"store": map[string]any{"id": proposal.Store.ID, "name": scrubText(proposal.Store.Name, 0)},
-			"lines": lines,
-		},
-		"note": "確認カードを出しました。注文の確定は、お客様が画面の確定ボタンを押したときだけ行われます。",
+		"proposal": view,
+		"note":     "確認カードを出しました。注文の確定は、お客様が画面の確定ボタンを押したときだけ行われます。",
 	}
 	card := omap{{"kind", "confirm"}, {"proposal", proposalCardOf(proposal)}, {"action", omap{{"type", "place_order"}, {"label", "注文を確定する"}}}}
 	return withVersions(okResult(fmt.Sprintf("proposal total=%d", proposal.TotalLumi), payload, []any{card}), before, proposal.CartVersion)
@@ -732,8 +828,8 @@ var toolDefs = []toolDef{
 	{"get_item", "1 品の詳細（変種・価格・アレルゲン・今出せるか）。" + dataNote, parseGetItemArgs, getItemTool, false, true},
 	{"get_cart", "今のカート（版・合計つき）。ターンの先頭で、サーバーが読み直して渡す。" + dataNote, parseNoArgs, getCartTool, false, true},
 	{"set_cart_item", fmt.Sprintf("カートの 1 品の数量を、絶対値で指定する（二重に実行しても同じ）。0 で外す。1 回は 0〜%d。カートの下書きだけで、注文は確定しない。", maxQty), parseSetCartItemArgs, setCartItemTool, true, true},
-	{"set_fulfillment", "受け取り方法を決める。いまは店頭受け取り（pickup）だけ。宅配（delivery）は準備中で、断られる。", parseSetFulfillmentArgs, setFulfillmentTool, true, true},
-	{"check_slots", "宅配の時間枠を調べる。宅配は準備中なので、いまは準備中と返る。", parseCheckSlotsArgs, checkSlotsTool, false, true},
+	{"set_fulfillment", "受け取り方法を決める。店頭受け取り（pickup）か、宅配（delivery。宅配をしている店だけ）。宅配は、登録済みの住所（address_id）と時間枠（slot_id）を選ぶ。省略した項目は、今の選択のまま。結果の addresses が住所の候補で、呼び名とエリアだけが入る（番地は見えない）。住所の登録・変更はできない（お客様が画面でする）。" + dataNote, parseSetFulfillmentArgs, setFulfillmentTool, true, true},
+	{"check_slots", "宅配の時間枠のうち、その日に選べるものを調べる。日付は、今日から 7 日先まで（YYYY-MM-DD）。label は店のローカル時刻。選べる枠が無い理由は reason に入る。", parseCheckSlotsArgs, checkSlotsTool, false, true},
 	{"propose_checkout", "カートを検証して、確認カード（注文の確認）を作る。**注文は確定しない。** 確定は、お客様が画面の確定ボタンを押したときだけ。", parseNoArgs, proposeCheckoutTool, true, true},
 	{"list_my_orders", "自分の注文の履歴（新しい順。品目つき）。他の人の注文は見えない。" + dataNote, parseListMyOrdersArgs, listMyOrdersTool, false, false},
 	{"get_order_status", "自分の注文 1 件の状態（毎回、最新）。他の人の注文は、存在しないのと同じ扱い。" + dataNote, parseGetOrderStatusArgs, getOrderStatusTool, false, false},
