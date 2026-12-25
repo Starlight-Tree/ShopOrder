@@ -14,9 +14,9 @@ import type {
 import { DISPATCH_COLUMN_LABELS, DISPATCH_COLUMNS, groupDispatch } from '../../../lib/staff/dispatch';
 import { MSG } from '../../../lib/staff/messages';
 import type { Store } from '../../../lib/types';
+import { BoardResult, BoardToolbar, type BoardMessage } from '../BoardParts';
 import { Notice } from '../Notices';
-import { StoreSelect } from '../StoreSelect';
-import { REFRESH_INTERVAL_MS, useAutoRefresh } from '../useAutoRefresh';
+import { useAutoRefresh } from '../useAutoRefresh';
 import { CourierPanel } from './CourierPanel';
 import { DispatchCard } from './DispatchCard';
 import { ZonePanel } from './ZonePanel';
@@ -44,8 +44,6 @@ type Props = {
   onSuspension: (input: SuspensionInput) => Promise<DeliveryOutcome>;
 };
 
-type Message = { kind: 'ok' | 'error'; text: string };
-
 /**
  * 配車ボード: 割り当て待ち・割り当て済み・配達中・不在・要対応の 4 列と、脇に配達員・砂嵐の警報。5 秒ごとに、サーバーの描画を取り直す。
  * 操作は 1 つずつ（実行中は、ボード全体の操作ボタンを押せなくして、二重送信を防ぐ）。
@@ -70,7 +68,7 @@ export function DispatchBoard({
   const refresh = useAutoRefresh();
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false); // state は次の描画まで変わらないので、同じ瞬間の 2 回目の呼び出しは、ここで止める
-  const [notice, setNotice] = useState<Message | null>(null);
+  const [notice, setNotice] = useState<BoardMessage | null>(null);
   const groups = board ? groupDispatch(board.orders) : null;
 
   // 画面に出す店名: 全店の表示（注文・配達員が複数の店にまたがる）のときだけ、カードに添える
@@ -103,25 +101,9 @@ export function DispatchBoard({
 
   return (
     <div className="st-board">
-      <div className="st-toolbar">
-        {showStoreSelect && stores ? <StoreSelect stores={stores} selectedId={selectedStoreId} allowAll /> : null}
-        <div className="st-toolbar-refresh">
-          <p className="muted">{REFRESH_INTERVAL_MS / 1000} 秒ごとに自動で更新します（この画面を開いている間）</p>
-          <button type="button" className="st-btn st-btn-secondary" onClick={refresh}>
-            今すぐ更新
-          </button>
-        </div>
-      </div>
+      <BoardToolbar stores={stores} showStoreSelect={showStoreSelect} selectedStoreId={selectedStoreId} onRefresh={refresh} />
 
-      {/* 結果の文は、常に存在する領域の中身を差し替える（領域ごと出すと、読み上げられないことがある） */}
-      <div className="st-live" role="status" aria-live="polite" aria-atomic="true">
-        {notice ? (
-          <p className={notice.kind === 'error' ? 'st-message st-message-error' : 'st-message st-message-ok'}>
-            <span className="st-message-label">{notice.kind === 'error' ? '操作できませんでした' : '完了'}</span>
-            {notice.text}
-          </p>
-        ) : null}
-      </div>
+      <BoardResult message={notice} />
 
       <div className="st-dispatch">
         {board === null || groups === null ? (

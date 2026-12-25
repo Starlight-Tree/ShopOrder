@@ -6,10 +6,10 @@ import { MSG, transitionSuccessMessage } from '../../lib/staff/messages';
 import { BOARD_STATUSES, COLUMN_LABELS, groupByStatus } from '../../lib/staff/orders';
 import type { TransitionInput, TransitionResult } from '../../lib/staff/types';
 import type { Store } from '../../lib/types';
+import { BoardResult, BoardToolbar, type BoardMessage } from './BoardParts';
 import { Notice } from './Notices';
 import { OrderCard } from './OrderCard';
-import { StoreSelect } from './StoreSelect';
-import { REFRESH_INTERVAL_MS, useAutoRefresh } from './useAutoRefresh';
+import { useAutoRefresh } from './useAutoRefresh';
 
 type Props = {
   /** null = 取得に失敗（errorMessage を出し、5 秒ごとの再取得は続ける） */
@@ -26,14 +26,12 @@ type Props = {
   onTransition: (input: TransitionInput) => Promise<TransitionResult>;
 };
 
-type Message = { kind: 'ok' | 'error'; text: string };
-
 /** 調理ボード: 受付待ち・受付済み・調理中・準備完了の 4 列。5 秒ごとに、サーバーの描画を取り直す */
 export function OrderBoard({ orders, errorMessage, now, utcOffsetHours, stores, showStoreSelect, selectedStoreId, onTransition }: Props) {
   const router = useRouter();
   const refresh = useAutoRefresh();
   const [pendingId, setPendingId] = useState<string | null>(null);
-  const [notice, setNotice] = useState<Message | null>(null);
+  const [notice, setNotice] = useState<BoardMessage | null>(null);
   const groups = orders ? groupByStatus(orders) : null;
 
   async function act(order: StaffOrder, action: StaffAction, reason?: string): Promise<boolean> {
@@ -57,25 +55,9 @@ export function OrderBoard({ orders, errorMessage, now, utcOffsetHours, stores, 
 
   return (
     <div className="st-board">
-      <div className="st-toolbar">
-        {showStoreSelect && stores ? <StoreSelect stores={stores} selectedId={selectedStoreId} allowAll /> : null}
-        <div className="st-toolbar-refresh">
-          <p className="muted">{REFRESH_INTERVAL_MS / 1000} 秒ごとに自動で更新します（この画面を開いている間）</p>
-          <button type="button" className="st-btn st-btn-secondary" onClick={refresh}>
-            今すぐ更新
-          </button>
-        </div>
-      </div>
+      <BoardToolbar stores={stores} showStoreSelect={showStoreSelect} selectedStoreId={selectedStoreId} onRefresh={refresh} />
 
-      {/* 結果の文は、常に存在する領域の中身を差し替える（領域ごと出すと、読み上げられないことがある） */}
-      <div className="st-live" role="status" aria-live="polite" aria-atomic="true">
-        {notice ? (
-          <p className={notice.kind === 'error' ? 'st-message st-message-error' : 'st-message st-message-ok'}>
-            <span className="st-message-label">{notice.kind === 'error' ? '操作できませんでした' : '完了'}</span>
-            {notice.text}
-          </p>
-        ) : null}
-      </div>
+      <BoardResult message={notice} />
 
       {groups === null ? (
         <Notice title="注文を読み込めませんでした">

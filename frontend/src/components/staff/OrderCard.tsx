@@ -3,7 +3,8 @@ import Link from 'next/link';
 import { useState } from 'react';
 import type { StaffAction, StaffOrder } from '../../lib/contract';
 import { DEFAULT_UTC_OFFSET_HOURS, DELIVERY_STATUS_LABELS, deliveryOf, slotText } from '../../lib/staff/dispatch';
-import { actionButtons, elapsedMinutes, formatElapsed, isOverdue, itemSpec, OVERDUE_MINUTES } from '../../lib/staff/orders';
+import { actionButtons, elapsedMinutes, formatElapsed, isOverdue, OVERDUE_MINUTES } from '../../lib/staff/orders';
+import { OrderItems } from './BoardParts';
 import { CancelForm } from './dispatch/CancelForm';
 
 type Props = {
@@ -57,22 +58,7 @@ export function OrderCard({ order, now, utcOffsetHours = DEFAULT_UTC_OFFSET_HOUR
             ) : null}
           </p>
         ) : null}
-        <ul className="st-items">
-          {order.items.map((item, i) => {
-            const spec = itemSpec(item);
-            return (
-              <li key={`${item.name}-${item.size}-${item.temperature}-${i}`}>
-                <span className="st-item-name">{item.name}</span>
-                {spec ? <span className="st-item-spec">{spec}</span> : null}
-                <span className="st-item-qty">
-                  <span aria-hidden="true">× </span>
-                  <span className="sr-only">数量 </span>
-                  {item.qty}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
+        <OrderItems items={order.items} />
         {buttons.length > 0 ? (
           <div className="st-actions">
             {buttons.map((b) =>

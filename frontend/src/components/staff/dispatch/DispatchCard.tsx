@@ -12,7 +12,7 @@ import {
   suggestionLabel,
 } from '../../../lib/staff/dispatch';
 import { DISPATCH_MSG } from '../../../lib/staff/dispatch-messages';
-import { itemSpec } from '../../../lib/staff/orders';
+import { OrderItems } from '../BoardParts';
 import { CancelForm } from './CancelForm';
 
 type Props = {
@@ -125,22 +125,7 @@ export function DispatchCard({ order, couriers, provider, now, utcOffsetHours, s
           {showStore ? <span className="tag">{order.store.name}</span> : null}
           {retry ? <span className="tag tag-warn">{retry}</span> : null}
         </p>
-        <ul className="st-items">
-          {order.items.map((item, i) => {
-            const spec = itemSpec(item);
-            return (
-              <li key={`${item.name}-${item.size}-${item.temperature}-${i}`}>
-                <span className="st-item-name">{item.name}</span>
-                {spec ? <span className="st-item-spec">{spec}</span> : null}
-                <span className="st-item-qty">
-                  <span aria-hidden="true">× </span>
-                  <span className="sr-only">数量 </span>
-                  {item.qty}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
+        <OrderItems items={order.items} />
         <dl className="st-facts">
           <div>
             <dt>担当</dt>
