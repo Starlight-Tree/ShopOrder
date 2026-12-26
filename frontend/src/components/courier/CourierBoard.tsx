@@ -1,12 +1,14 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import type { ContactThread, SendAction } from '../../contact/types';
 import { COURIER_MSG, withPickupNo } from '../../lib/staff/courier-messages';
 import type { CourierActionInput, CourierDelivery, DeliveryOutcome } from '../../lib/staff/delivery-types';
 import { MSG } from '../../lib/staff/messages';
 import { Notice } from '../staff/Notices';
 import { REFRESH_INTERVAL_MS, useAutoRefresh } from '../staff/useAutoRefresh';
 import { DeliveryCard, type CardAction } from './DeliveryCard';
+import { ContactGone, DeliveryContact } from './DeliveryContact';
 
 /** 成功の文を、この時間（ミリ秒）のあと消す。失敗の文は、読むまで残す（閉じるボタンで消せる） */
 export const OK_NOTICE_MS = 8000;
@@ -19,7 +21,12 @@ type Props = {
   now: string;
   /** 店のローカル時刻の時差（時間。LOCAL_UTC_OFFSET_HOURS） */
   offsetHours: number;
+  /** 連絡の欄を開いている配達（?contact=）。thread は、読めなければ null。gone は、担当を外れた・終わった配達（接続の失敗では false） */
+  contact: { publicId: string; thread: ContactThread | null; gone: boolean } | null;
+  /** 連絡の日時を出す時間帯 */
+  timeZone: string;
   onAct: (input: CourierActionInput) => Promise<DeliveryOutcome>;
+  onSend: SendAction;
 };
 
 type Message = { kind: 'ok' | 'error'; text: string };
@@ -29,7 +36,7 @@ type Message = { kind: 'ok' | 'error'; text: string };
  * （暗証コードの凍結などで、カードが一覧から消えても、文が残るように）。
  * 取り直しが 1 回失敗しても、最後に取れた一覧は出し続ける（入力中の暗証コード・開いた欄・集荷後の住所が、戸口で消えないように）。
  */
-export function CourierBoard({ deliveries, errorMessage, now, offsetHours, onAct }: Props) {
+export function CourierBoard({ deliveries, errorMessage, now, offsetHours, contact, timeZone, onAct, onSend }: Props) {
   const router = useRouter();
   const refresh = useAutoRefresh();
   const [pending, setPending] = useState(false);
@@ -96,6 +103,8 @@ export function CourierBoard({ deliveries, errorMessage, now, offsetHours, onAct
         ) : null}
       </div>
 
+      {contact?.gone ? <ContactGone publicId={contact.publicId} /> : null}
+
       {shown === null ? (
         <Notice title={COURIER_MSG.loadFailed}>
           <p>{errorMessage ?? MSG.generic}</p>
@@ -117,7 +126,9 @@ export function CourierBoard({ deliveries, errorMessage, now, offsetHours, onAct
           ) : (
             <ul className="cr-card-list">
               {shown.map((delivery) => (
-                <DeliveryCard key={delivery.public_id} delivery={delivery} now={now} offsetHours={offsetHours} busy={pending} onAct={act} />
+                <DeliveryCard key={delivery.public_id} delivery={delivery} now={now} offsetHours={offsetHours} busy={pending} onAct={act}>
+                  <DeliveryContact delivery={delivery} open={contact?.publicId === delivery.public_id} thread={contact?.publicId === delivery.public_id ? contact.thread : null} timeZone={timeZone} onSend={onSend} />
+                </DeliveryCard>
               ))}
             </ul>
           )}

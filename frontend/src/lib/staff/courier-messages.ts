@@ -7,6 +7,7 @@ import { MSG } from './messages';
 
 export const COURIER_MSG = {
   gone: '配達が見つかりません。更新します',
+  contactGone: 'この配達は担当を外れたか、終わりました。',
   stateChanged: '配達の状態が変わりました。更新します',
   pinFormat: '暗証コードは 4 桁の数字で入力してください',
   pinInvalid: '暗証コードが違います',

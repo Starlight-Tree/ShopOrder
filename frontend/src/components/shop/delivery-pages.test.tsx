@@ -158,8 +158,8 @@ describe('注文 /orders/[id]（宅配）', () => {
     render(await OrderPage({ params: params('K7M2Q9XD'), searchParams: noParams }));
     expect(screen.getByText('4821')).toBeInTheDocument();
     expect(screen.getByText('配達員にお伝えください。ほかの人には教えないでください。')).toBeInTheDocument();
-    expect(calls).toHaveLength(1);
-    expect(calls[0]!.headers['X-Dev-User']).toBe('bob');
+    expect(calls.map((c) => c.path).sort()).toEqual(['/api/orders/K7M2Q9XD', '/api/orders/K7M2Q9XD/messages']);
+    expect(calls.every((c) => c.headers['X-Dev-User'] === 'bob')).toBe(true);
     expect(calls.some((c) => c.path.includes('4821'))).toBe(false);
     expect([...document.querySelectorAll('a')].some((a) => (a.getAttribute('href') ?? '').includes('4821'))).toBe(false);
   });

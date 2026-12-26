@@ -225,7 +225,7 @@ describe('DeliveryPanel（宅配）', () => {
 
 describe('CustomersPanel（顧客）', () => {
   it('区分の人数・再購入率・利用額の目安・離れかけ', () => {
-    render(<CustomersPanel customers={customers()} />);
+    render(<CustomersPanel customers={customers()} openSegmentAction={vi.fn()} />);
     expect(screen.getByText('117 人')).toBeInTheDocument();
     expect(screen.getByText('87.2%')).toBeInTheDocument();
     expect(screen.getByText('13,000 ルミ')).toBeInTheDocument();
@@ -236,15 +236,15 @@ describe('CustomersPanel（顧客）', () => {
     const c = customers({ total_customers: null, repurchase_rate_pct: null, avg_spend_lumi: null });
     c.segments[4] = { segment: 'dormant', label: '休眠', customers: null, suppressed: true };
     c.grid[0] = { r: 3, f: 1, customers: null, suppressed: true };
-    render(<CustomersPanel customers={c} />);
+    render(<CustomersPanel customers={c} openSegmentAction={vi.fn()} />);
     expect(screen.getByText(/5 人未満のセルがあるため非表示/)).toBeInTheDocument();
     switchToTable();
-    expect(screen.getByText('休眠').closest('tr')).toHaveTextContent('5 人未満');
+    expect(screen.getByRole('rowheader', { name: '休眠' }).closest('tr')).toHaveTextContent('5 人未満');
     expect(within(screen.getByTestId('rfm-grid')).getAllByText('5 人未満').length).toBeGreaterThan(0);
     expect(screen.getAllByText('—').length).toBeGreaterThan(0); // 再購入率・利用額の目安も出さない
   });
   it('コホートは HTML の表。割合と人数、隠したセル、当月は途中、最初の月の注記', () => {
-    render(<CustomersPanel customers={customers()} />);
+    render(<CustomersPanel customers={customers()} openSegmentAction={vi.fn()} />);
     const cohort = screen.getByTestId('cohort');
     expect(within(cohort).getByText(/83\.3%（20 人）/)).toBeInTheDocument();
     expect(within(cohort).getAllByText('5 人未満')).toHaveLength(2); // 2026-09 の +2 か月と、2026-11 の人数

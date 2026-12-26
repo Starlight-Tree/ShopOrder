@@ -1,5 +1,5 @@
 'use client';
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { attemptsLeftText, courierButtons, FAIL_REASONS, isFailReason, normalizePin, PIN_LENGTH, type FailReasonValue } from '../../lib/staff/courier';
 import { COURIER_MSG, courierStatusLabel } from '../../lib/staff/courier-messages';
 import type { CourierActionInput, CourierDelivery } from '../../lib/staff/delivery-types';
@@ -18,6 +18,8 @@ type Props = {
   busy: boolean;
   /** 操作を実行する。通ったら true */
   onAct: (delivery: CourierDelivery, action: CardAction) => Promise<boolean>;
+  /** カードの下に出す、お客さま・店との連絡 */
+  children?: ReactNode;
 };
 
 type Panel = 'deliver' | 'fail' | null;
@@ -26,7 +28,7 @@ type Panel = 'deliver' | 'fail' | null;
  * 配達 1 件のカード。受け取り番号・店・区画・枠・品・状態、集荷後だけ住所。ボタンは API の allowed_actions から決める。
  * 暗証コードは、ここの入力欄の中だけに置く（name を付けない = フォームの送信に載らず、URL にも出ない）。
  */
-export function DeliveryCard({ delivery, now, offsetHours, busy, onAct }: Props) {
+export function DeliveryCard({ delivery, now, offsetHours, busy, onAct, children }: Props) {
   const buttons = courierButtons(delivery.allowed_actions ?? []);
   const [panel, setPanel] = useState<Panel>(null);
   const [pin, setPin] = useState('');
@@ -243,6 +245,8 @@ export function DeliveryCard({ delivery, now, offsetHours, busy, onAct }: Props)
             </div>
           </form>
         ) : null}
+
+        {children}
       </article>
     </li>
   );

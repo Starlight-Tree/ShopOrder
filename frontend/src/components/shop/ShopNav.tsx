@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { NoticeBell } from '../../contact/NoticeBell';
 
 type NavItem = { href: string; label: string; match: (path: string) => boolean };
 
@@ -19,7 +20,7 @@ export function isActive(pathname: string | null, href: string): boolean {
   return !!item && pathname !== null && item.match(pathname);
 }
 
-/** ヘッダーのメニュー・相談（チャット）・カート（点数）・注文履歴・お届け先（住所）。今のページに aria-current を付ける */
+/** ヘッダーのメニュー・相談（チャット）・カート（点数）・注文履歴・お届け先（住所）・お知らせ。今のページに aria-current を付ける */
 export function ShopNav({ cartCount }: { cartCount: number | null }) {
   const pathname = usePathname();
   return (
@@ -44,6 +45,9 @@ export function ShopNav({ cartCount }: { cartCount: number | null }) {
             </li>
           );
         })}
+        <li>
+          <NoticeBell />
+        </li>
       </ul>
     </nav>
   );

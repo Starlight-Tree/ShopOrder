@@ -11,10 +11,13 @@ type Act = (input: CourierActionInput) => Promise<DeliveryOutcome>;
 const okAct = (message = '完了しました') => vi.fn<Act>(async () => ({ ok: true, message }));
 const ng = (message: string, refresh: boolean, kind: 'invalid' | 'conflict' | 'error' = 'invalid'): DeliveryOutcome => ({ ok: false, kind, message, refresh });
 
+/** 連絡の欄を閉じているとき（連絡の欄は DeliveryContact.test.tsx） */
+const contactProps = { contact: null, timeZone: 'Asia/Tokyo', onSend: vi.fn(async () => ({ ok: true as const })) };
+
 type Over = Partial<Parameters<typeof CourierBoard>[0]>;
 function renderBoard(over: Over = {}) {
   const onAct = over.onAct ?? okAct();
-  render(<CourierBoard deliveries={[]} now={NOW} offsetHours={9} onAct={onAct} {...over} />);
+  render(<CourierBoard deliveries={[]} now={NOW} offsetHours={9} {...contactProps} onAct={onAct} {...over} />);
   return onAct as ReturnType<typeof okAct>;
 }
 
@@ -51,7 +54,7 @@ describe('一覧とカードの中身', () => {
 
   it('取り直しが 1 回失敗しても、取れていた一覧を出し続ける。入力中の欄・入力値・住所も消えない', () => {
     const board = (deliveries: Parameters<typeof CourierBoard>[0]['deliveries'], errorMessage?: string) => (
-      <CourierBoard deliveries={deliveries} errorMessage={errorMessage} now={NOW} offsetHours={9} onAct={okAct()} />
+      <CourierBoard deliveries={deliveries} errorMessage={errorMessage} now={NOW} offsetHours={9} {...contactProps} onAct={okAct()} />
     );
     const view = render(board([delivering()]));
     const input = openPinPanel();
@@ -74,17 +77,17 @@ describe('一覧とカードの中身', () => {
   });
 
   it('最初から取れていなければ、一覧の代わりに知らせだけ（古い一覧は無い）。取れたら一覧に変わる', () => {
-    const view = render(<CourierBoard deliveries={null} errorMessage="API に接続できません" now={NOW} offsetHours={9} onAct={okAct()} />);
+    const view = render(<CourierBoard deliveries={null} errorMessage="API に接続できません" now={NOW} offsetHours={9} {...contactProps} onAct={okAct()} />);
     expect(screen.getByRole('alert')).toHaveTextContent('配達を読み込めませんでした');
     expect(screen.queryByText('表示は、少し前の内容です。自動で再試行します。')).toBeNull();
-    view.rerender(<CourierBoard deliveries={[delivery()]} now={NOW} offsetHours={9} onAct={okAct()} />);
+    view.rerender(<CourierBoard deliveries={[delivery()]} now={NOW} offsetHours={9} {...contactProps} onAct={okAct()} />);
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByRole('article')).toBeInTheDocument();
   });
 
   it('取れていた一覧が空でも、失敗の知らせを出す（空の状態も、少し前の内容と分かるように）', () => {
-    const view = render(<CourierBoard deliveries={[]} now={NOW} offsetHours={9} onAct={okAct()} />);
-    view.rerender(<CourierBoard deliveries={null} errorMessage="x" now={NOW} offsetHours={9} onAct={okAct()} />);
+    const view = render(<CourierBoard deliveries={[]} now={NOW} offsetHours={9} {...contactProps} onAct={okAct()} />);
+    view.rerender(<CourierBoard deliveries={null} errorMessage="x" now={NOW} offsetHours={9} {...contactProps} onAct={okAct()} />);
     expect(screen.getByRole('alert')).toHaveTextContent('最新の配達を読み込めませんでした');
     expect(screen.getByText('いま担当の配達はありません')).toBeInTheDocument();
   });
@@ -109,10 +112,10 @@ describe('一覧とカードの中身', () => {
 
   it('offsetHours を変えると、枠の時刻もずれる（UTC 04:00 は、UTC+0 なら 04:00、UTC+13 なら 17:00）', () => {
     const slot = { id: 1, starts_at: '2026-11-22T04:00:00Z', ends_at: '2026-11-22T04:30:00Z' };
-    const { unmount } = render(<CourierBoard deliveries={[delivery({ slot })]} now={NOW} offsetHours={0} onAct={okAct()} />);
+    const { unmount } = render(<CourierBoard deliveries={[delivery({ slot })]} now={NOW} offsetHours={0} {...contactProps} onAct={okAct()} />);
     expect(screen.getByText('11/22 04:00〜04:30')).toBeInTheDocument();
     unmount();
-    render(<CourierBoard deliveries={[delivery({ slot })]} now={NOW} offsetHours={13} onAct={okAct()} />);
+    render(<CourierBoard deliveries={[delivery({ slot })]} now={NOW} offsetHours={13} {...contactProps} onAct={okAct()} />);
     expect(screen.getByText('11/22 17:00〜17:30')).toBeInTheDocument();
   });
 
@@ -153,7 +156,7 @@ describe('住所は集荷後だけ（API が出さないものを、画面も出
 describe('ボタンは allowed_actions から', () => {
   it('assigned: 「集荷した」だけ。押すと pickup を送り、成功の文を出す', async () => {
     const onAct = renderBoard({ deliveries: [delivery()], onAct: okAct('受け取り番号 12: 集荷しました。お届け先が表示されます') });
-    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['今すぐ更新', '集荷した']);
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['今すぐ更新', '集荷した', 'お客さま・店との連絡']);
     fireEvent.click(screen.getByRole('button', { name: '集荷した' }));
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('集荷しました'));
     expect(onAct).toHaveBeenCalledWith({ publicId: 'K7M2Q9XD', action: 'pickup' });
@@ -169,12 +172,12 @@ describe('ボタンは allowed_actions から', () => {
   it('delivering: 「到着・暗証コードで確認」と「不在・受け取れない」。店の操作（assign・cancel）は出ない', () => {
     renderBoard({ deliveries: [delivering({ allowed_actions: ['deliver', 'fail', 'assign', 'cancel'] })] });
     const labels = screen.getAllByRole('button').map((b) => b.textContent);
-    expect(labels).toEqual(['今すぐ更新', '到着・暗証コードで確認', '不在・受け取れない']);
+    expect(labels).toEqual(['今すぐ更新', '到着・暗証コードで確認', '不在・受け取れない', 'お客さま・店との連絡']);
   });
 
-  it('操作がない状態（allowed_actions が空）は、ボタンなし', () => {
+  it('操作がない状態（allowed_actions が空）は、連絡のほかにボタンなし', () => {
     renderBoard({ deliveries: [delivery({ allowed_actions: [] })] });
-    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['今すぐ更新']);
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['今すぐ更新', 'お客さま・店との連絡']);
   });
 
   it('操作の途中は、全部のボタンを止め、同じ操作を 2 回送らない（二重送信の防止）', async () => {
@@ -419,12 +422,12 @@ describe('暗証コードの入力', () => {
   it('凍結（pin_locked）で、カードが一覧から消えても、文は一覧の側に残る', async () => {
     const message = '暗証コードを続けて間違えたため、この配達は止まりました。店に連絡してください';
     const onAct = vi.fn<Act>(async () => ng(message, true, 'conflict'));
-    const view = render(<CourierBoard deliveries={[delivering()]} now={NOW} offsetHours={9} onAct={onAct} />);
+    const view = render(<CourierBoard deliveries={[delivering()]} now={NOW} offsetHours={9} {...contactProps} onAct={onAct} />);
     const input = openPinPanel();
     fireEvent.change(input, { target: { value: '0000' } });
     fireEvent.click(screen.getByRole('button', { name: '暗証コードを確認して完了' }));
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('止まりました'));
-    view.rerender(<CourierBoard deliveries={[]} now={NOW} offsetHours={9} onAct={onAct} />);
+    view.rerender(<CourierBoard deliveries={[]} now={NOW} offsetHours={9} {...contactProps} onAct={onAct} />);
     expect(screen.queryByRole('article')).toBeNull();
     expect(screen.getByRole('status')).toHaveTextContent(message);
   });

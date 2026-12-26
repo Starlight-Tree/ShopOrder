@@ -311,7 +311,7 @@ describe('宅配の注文（調理ボードに出る分）', () => {
     renderBoard({ orders: [deliveryOrder({ status: 'paid', allowed_actions: ['accept', 'cancel'], delivery: { status: 'pending' } })] });
     const card = screen.getByRole('article', { name: '受け取り番号 12' });
     expect(within(card).getAllByRole('button').map((b) => b.textContent)).toEqual(['受ける', '取消し']);
-    expect(within(card).queryByRole('link')).toBeNull();
+    expect(within(card).queryByRole('link', { name: '配車で割り当てる' })).toBeNull();
   });
 
   it('配達の状態の印は、割り当てが始まる ready から出す。受付〜調理中の「割り当て待ち」（delivery.status = pending）は出さない', () => {

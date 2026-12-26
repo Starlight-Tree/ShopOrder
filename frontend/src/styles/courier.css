@@ -74,6 +74,7 @@
 .courier-root .cr-actions { display: grid; gap: 10px; margin-top: 14px; }
 .courier-root .cr-panel { margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--st-control-border); display: grid; gap: 10px; }
 .courier-root .cr-panel .cr-actions { margin-top: 4px; }
+.courier-root .cr-panel > h2, .courier-root .cr-panel > p { margin: 0; }
 .courier-root .st-field input.cr-pin-input { /* staff.css の input[type='text']（0,2,1）より具体的に */
   min-height: 64px; font-size: 28px; font-weight: 800; letter-spacing: 0.35em; text-align: center; font-variant-numeric: tabular-nums;
 }

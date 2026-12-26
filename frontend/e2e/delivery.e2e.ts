@@ -40,7 +40,7 @@ test('宅配の注文が、住所の登録から暗証コードでの受け渡�
   await page.getByRole('button', { name: '注文を確定する' }).click();
   await page.waitForURL(/\/orders\/[A-Z0-9]+/);
   await page.getByRole('button', { name: '支払う（模擬）' }).click();
-  await expect(page.getByText('お支払いを確認しました')).toBeVisible();
+  await expect(page.locator('.shop-status')).toContainText('お支払いを確認しました'); // 下の連絡の時系列にも、同じ文が出る
   const orderUrl = page.url();
 
 

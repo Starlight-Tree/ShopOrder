@@ -1,3 +1,5 @@
+import { CONTACT_ID, threadIntro } from '../../contact/text';
+import type { ContactThread, SendAction } from '../../contact/types';
 import type { Order } from '../../lib/contract';
 import { formatLumi } from '../../lib/format';
 import { formatDateTime } from '../../lib/shop/format';
@@ -9,6 +11,7 @@ import { ActionForm } from './ActionForm';
 import { CancelOrderForm } from './CancelOrderForm';
 import { DeliverySection } from './DeliverySection';
 import { OrderAutoRefresh } from './OrderAutoRefresh';
+import { OrderContact } from './OrderContact';
 import { OrderStepper } from './OrderStepper';
 import { ReservationCountdown } from './ReservationCountdown';
 import { SubmitButton } from './SubmitButton';
@@ -49,13 +52,15 @@ function PayPanel({ order, serverNow, devTools, payAction }: { order: Order; ser
   );
 }
 
-/** 注文の画面: 受け取り番号（大きく）・状態の進み・品・合計。状態は API の status から描く */
+/** 注文の画面: 受け取り番号（大きく）・状態の進み・品・合計・連絡。状態は API の status から描く */
 export function OrderView({
   order,
   serverNow,
   devTools,
   payAction,
   cancelAction,
+  thread,
+  sendAction,
   notice,
 }: {
   order: Order;
@@ -64,6 +69,9 @@ export function OrderView({
   devTools: boolean;
   payAction: FormAction;
   cancelAction: FormAction;
+  /** お店・配達員との連絡。読めなければ null */
+  thread: ContactThread | null;
+  sendAction: SendAction;
   /** 画面の上に出す知らせ（支払いの失敗・確保の期限切れ） */
   notice?: string | null;
 }) {
@@ -93,6 +101,12 @@ export function OrderView({
           {notice}
         </p>
       ) : null}
+
+      <p className="th-jump">
+        <a className="shop-link-btn" href={`#${CONTACT_ID}`}>
+          {threadIntro('customer', order.fulfillment).title}を見る
+        </a>
+      </p>
 
       {cancelled ? (
         <section className="shop-panel shop-cancelled" aria-labelledby="cancelled-title">
@@ -142,6 +156,8 @@ export function OrderView({
           <CancelOrderForm publicId={order.public_id} action={cancelAction} />
         </section>
       ) : null}
+
+      <OrderContact order={order} thread={thread} sendAction={sendAction} />
 
       <OrderAutoRefresh status={order.status} />
     </article>

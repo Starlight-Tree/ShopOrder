@@ -4,12 +4,14 @@ import { MGMSG } from '../../lib/manager/messages';
 import type { Customers } from '../../lib/manager/types';
 import { ChartCard } from './ChartCard';
 import { HorizontalBars } from './LazyCharts';
+import { SegmentPicker, type OpenSegmentAction } from './SegmentPicker';
 
 /**
  * 顧客: RFM の分布（横棒 + 表）、R × F の表、再購入率・利用額の目安、コホート（初回月 × 経過月。HTML の表）。
  * 仮名 ID の集計だけ。人数のセルは 5 人未満を出さない（隠したセルがあれば、合計も出さない）。
+ * 「区分から顧客を見る」で、理由を選んで、個別の顧客の一覧へ進む。
  */
-export function CustomersPanel({ customers }: { customers: Customers }) {
+export function CustomersPanel({ customers, openSegmentAction }: { customers: Customers; openSegmentAction: OpenSegmentAction }) {
   const bars = segmentBars(customers.segments).map((b) => ({ name: b.name, value: b.customers }));
   const grid = gridTable(customers.grid);
   const cohort = cohortTable(customers.cohorts);
@@ -63,6 +65,7 @@ export function CustomersPanel({ customers }: { customers: Customers }) {
         }
         note="常連 = 直近 14 日以内で 30 回以上 / 通い = 同 10〜29 回 / ときどき = 同 9 回以下 / 離れかけ = 最後が 15〜30 日前 / 休眠 = 31 日以上前。"
       />
+      <SegmentPicker segments={customers.segments} action={openSegmentAction} />
       <section className="mg-card" aria-labelledby="mg-rfm-grid">
         <div className="mg-card-head">
           <h2 id="mg-rfm-grid">R × F の人数</h2>

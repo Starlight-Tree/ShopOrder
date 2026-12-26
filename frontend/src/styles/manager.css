@@ -202,6 +202,32 @@
 .manager-root .mg-heat-4 { background: var(--mg-heat-4); color: var(--mg-heat-4-text); }
 .manager-root .mg-heat-5 { background: var(--mg-heat-5); color: var(--mg-heat-5-text); }
 
+/* ---- 個別の顧客（区分と理由を選ぶ → 一覧 → 1 人 → 操作履歴） ---- */
+.manager-root .mg-pagehead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; margin-bottom: 10px; }
+.manager-root .mg-pagehead h1 { margin: 0; }
+.manager-root .mg-pagehead + .mg-note { margin: 0 0 12px; }
+.manager-root .mg-tiles + .mg-card { margin-top: 14px; }
+.manager-root .mg-seglist { list-style: none; margin: 0; padding: 0; }
+.manager-root .mg-seglist > li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 10px 0; border-top: 1px solid var(--border); }
+.manager-root .mg-seg-info { flex: 1 1 200px; min-width: 0; }
+.manager-root .mg-seg-info p { margin: 0; }
+.manager-root .mg-seg-name { font-weight: 700; }
+.manager-root .mg-seg-count { min-width: 84px; margin: 0; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.manager-root .mg-seglist > li > .mg-btn { min-width: 136px; margin-left: auto; }
+.manager-root .mg-reason { flex: 1 1 100%; margin: 4px 0 6px; padding: 14px; background: var(--mg-surface-2); border: 1px solid var(--mg-control-border); border-radius: 10px; }
+.manager-root .mg-reason fieldset { margin: 0 0 12px; padding: 0; border: 0; display: grid; gap: 8px; min-width: 0; }
+.manager-root .mg-reason legend { padding: 0; margin-bottom: 8px; font-weight: 700; }
+.manager-root .mg-radio { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 14px; background: var(--surface); border: 1px solid var(--mg-control-border); border-radius: 8px; font-weight: 600; cursor: pointer; }
+.manager-root .mg-radio:has(input:checked) { border-color: var(--primary); box-shadow: inset 0 0 0 2px var(--primary); }
+.manager-root .mg-radio input { width: 22px; height: 22px; margin: 0; accent-color: var(--primary); }
+.manager-root .mg-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.manager-root .mg-id { font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+.manager-root .mg-table td .mg-btn { min-width: 72px; }
+.manager-root .mg-tile-value.mg-tile-text { font-size: 20px; }
+.manager-root .mg-items { list-style: none; margin: 0; padding: 0; }
+.manager-root .mg-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-top: 12px; }
+.manager-root .mg-pager p { margin: 0; }
+
 /* ---- 知らせ ---- */
 .manager-root .mg-notice { background: var(--surface); border: 1px solid var(--border); border-left-width: 6px; border-radius: var(--radius); padding: 12px 16px; margin: 8px 0 16px; max-width: 720px; }
 .manager-root .mg-notice-error { border-color: var(--mg-alert); background: var(--mg-alert-bg); color: var(--mg-alert-text); }

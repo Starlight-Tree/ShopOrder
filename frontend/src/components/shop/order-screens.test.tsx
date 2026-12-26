@@ -10,6 +10,7 @@ import { OrderAutoRefresh } from './OrderAutoRefresh';
 import { OrderList } from './OrderList';
 import { OrderStepper } from './OrderStepper';
 import { OrderView } from './OrderView';
+import { closedThread } from '../../contact/testing';
 import { ReservationCountdown } from './ReservationCountdown';
 import { ShopFooter } from './ShopFooter';
 
@@ -98,7 +99,7 @@ describe('ActionForm（結果の文）', () => {
 });
 
 describe('注文の画面', () => {
-  const baseProps = { serverNow: '2026-11-21T10:00:00Z', devTools: false, payAction: noop, cancelAction: noop };
+  const baseProps = { serverNow: '2026-11-21T10:00:00Z', devTools: false, payAction: noop, cancelAction: noop, thread: closedThread(), sendAction: vi.fn() };
   const view = (over = {}, props = {}) => render(<OrderView order={order(over)} {...baseProps} {...props} />);
 
   it('placed: 受け取り番号（大きく）・お支払い待ち・支払う（模擬）・確保の残り時間・取消す', () => {

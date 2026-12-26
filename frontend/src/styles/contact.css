@@ -1,0 +1,75 @@
+/*
+ * お知らせ（nt-*）と、注文ごとの連絡（th-*）。顧客・店・配達員の画面で同じ部品なので、ここだけに書く（部品は src/contact/）。
+ * 色と角は、globals.css のトークンと、それぞれの画面のトークンだけを使う。見た目の違いは、下の 3 つの変数で吸収する。
+ */
+.shop-root { --ct-on-primary: var(--shop-on-primary); --ct-line: var(--shop-line); }
+.staff-root { --ct-on-primary: var(--st-on-primary); --ct-line: var(--st-control-border); }
+
+/* ---- お知らせ（ヘッダーのボタンと、その下に開く一覧） ---- */
+.nt-badge { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: var(--primary); color: var(--ct-on-primary); font-size: 12.5px; font-weight: 800; }
+.shop-nav button.shop-nav-link { background: transparent; border: 0; font: inherit; font-weight: 600; cursor: pointer; }
+.shop-nav button.shop-nav-link[aria-expanded='true'] { background: var(--tag-bg); color: var(--tag-text); font-weight: 800; }
+/* 一覧は、ヘッダーのすぐ下・本文の右端にそろえる */
+.shop-root .shop-header, .staff-root .st-header, .staff-root .cr-header { position: relative; }
+.nt-panel { position: absolute; z-index: 10; top: calc(100% + 4px); right: max(24px, calc((100% - 1080px) / 2 + 24px)); width: min(420px, calc(100% - 32px)); background: var(--surface); color: var(--text); border: 1px solid var(--ct-line); border-radius: var(--radius); box-shadow: 0 6px 20px rgb(0 0 0 / 0.25); overflow: hidden; }
+.st-header .nt-panel { right: max(20px, calc((100% - 1440px) / 2 + 20px)); }
+.cr-header .nt-panel { right: 16px; }
+@media (max-width: 720px) { .shop-header .nt-panel, .st-header .nt-panel { right: 16px; } }
+.nt-panel .nt-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 60px; padding: 8px 16px; }
+.nt-panel .nt-title { margin: 0; font-size: 17px; }
+.nt-panel .nt-failed { margin: 0; padding: 0 16px 12px; font-weight: 700; }
+.nt-panel .nt-list { display: block; max-height: 70vh; overflow-y: auto; list-style: none; margin: 0; padding: 0; }
+.nt-panel a.nt-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; min-height: 60px; padding: 8px 16px; border-top: 1px solid var(--border); color: var(--text); text-decoration: none; }
+.nt-panel a.nt-item:focus-visible { outline-offset: -3px; }
+.nt-panel a.nt-item.is-unread { box-shadow: inset 5px 0 0 var(--primary); }
+.nt-panel .is-unread .nt-text { font-weight: 700; }
+.nt-panel .nt-meta { grid-column: 1; }
+.nt-panel .tag { grid-column: 2; grid-row: 1 / span 2; font-weight: 700; }
+.nt-panel .nt-empty { margin: 0; padding: 20px 16px 24px; border-top: 1px solid var(--border); }
+.nt-panel .nt-empty p { margin: 0; }
+
+/* ---- 連絡（状態と連絡を、時刻の順に 1 本で並べる） ---- */
+.th-log { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.th-log li { display: grid; grid-template-columns: 46px minmax(0, 1fr); align-items: baseline; }
+.th-log time { color: var(--muted); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.th-log .th-event span { color: var(--muted); font-size: 14px; }
+.th-log .th-msg > div { justify-self: start; max-width: 100%; padding: 8px 14px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); }
+.th-log .th-mine > div { background: var(--tag-bg); color: var(--tag-text); border-color: transparent; }
+.th-log .th-msg p { margin: 0; overflow-wrap: anywhere; }
+.th-log .th-msg .th-who { font-size: 13px; font-weight: 700; }
+.th-log .th-msg .th-body { white-space: pre-line; }
+.th-older { margin-top: 10px; }
+.th-composer { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); display: grid; gap: 8px; }
+.th-composer label, .th-composer .th-label { margin: 0; font-weight: 700; }
+.th-composer .th-quick { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.th-composer .th-quick button { font-weight: 600; text-align: left; }
+.th-composer textarea { width: 100%; min-height: 72px; padding: 9px 12px; background: var(--surface); color: var(--text); border: 1px solid var(--ct-line); border-radius: 10px; font: inherit; font-size: 16px; line-height: 1.5; resize: none; overflow: hidden; }
+.th-composer .th-send { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.th-composer .th-send p { margin: 0; }
+.th-composer .th-send button { margin-left: auto; }
+.th-closed { margin: 16px 0 0; padding: 12px 16px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; }
+.shop-root .th-closed p, .staff-root .th-closed p { margin: 0; }
+.shop-root .th-jump { text-align: center; margin: 0; }
+
+/* 店の画面: 広い画面では、左に連絡、右に注文と AI の要約 */
+.staff-root .th-page { display: grid; gap: 16px; align-items: start; }
+.staff-root .th-main { min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px 16px; }
+.staff-root .th-main h2, .staff-root .th-side h2 { margin: 0 0 4px; }
+.staff-root .th-side { display: grid; gap: 12px; min-width: 0; }
+.staff-root .th-titlebar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; margin-bottom: 12px; }
+.staff-root .th-titlebar h1 { margin: 0; }
+.staff-root .th-ai-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.staff-root .th-summary { margin: 6px 0 10px; padding-left: 1.3em; }
+.staff-root .th-draft { padding: 12px 14px; background: var(--st-surface-2); border: 1px dashed var(--st-control-border); border-radius: 10px; }
+.staff-root .th-draft p { margin: 6px 0 8px; }
+.staff-root .th-draft p:first-child { margin: 0; }
+.staff-root .th-draft p:last-child { margin-bottom: 0; }
+@media (min-width: 960px) {
+  .staff-root .th-page { grid-template-columns: minmax(0, 1fr) 320px; }
+  .staff-root .th-main { grid-column: 1; grid-row: 1; }
+  .staff-root .th-side { grid-column: 2; grid-row: 1; }
+}
+
+/* 配達員の画面: カードの中で開く。よく使う文は、片手で押せるように 1 列 */
+.courier-root .th-composer .th-quick { display: grid; }
+.courier-root .cr-panel .th-composer { margin-top: 4px; }

@@ -13,6 +13,7 @@ import {
 } from '../../../lib/staff/dispatch';
 import { DISPATCH_MSG } from '../../../lib/staff/dispatch-messages';
 import { OrderItems } from '../BoardParts';
+import { ContactLink } from '../ContactLink';
 import { CancelForm } from './CancelForm';
 
 type Props = {
@@ -147,25 +148,24 @@ export function DispatchCard({ order, couriers, provider, now, utcOffsetHours, s
 
         {allowed.includes('assign') ? <AssignForm order={order} couriers={couriers} busy={busy} onAssign={onAssign} /> : null}
 
-        {canRedeliver || canMock || canCancel ? (
-          <div className="st-actions">
-            {canRedeliver ? (
-              <button type="button" className="st-btn st-btn-primary" disabled={busy} onClick={() => void onRedeliver(order)}>
-                再配達する（最も早い枠）
-              </button>
-            ) : null}
-            {canMock ? (
-              <button type="button" className="st-btn st-btn-secondary" disabled={busy} onClick={() => void onMockAdvance(order)}>
-                模擬で 1 つ進める
-              </button>
-            ) : null}
-            {canCancel ? (
-              <button type="button" className="st-btn st-btn-danger-outline" disabled={busy} aria-expanded={cancelOpen} onClick={() => setCancelOpen((v) => !v)}>
-                取消し
-              </button>
-            ) : null}
-          </div>
-        ) : null}
+        <div className="st-actions">
+          {canRedeliver ? (
+            <button type="button" className="st-btn st-btn-primary" disabled={busy} onClick={() => void onRedeliver(order)}>
+              再配達する（最も早い枠）
+            </button>
+          ) : null}
+          {canMock ? (
+            <button type="button" className="st-btn st-btn-secondary" disabled={busy} onClick={() => void onMockAdvance(order)}>
+              模擬で 1 つ進める
+            </button>
+          ) : null}
+          <ContactLink publicId={order.public_id} />
+          {canCancel ? (
+            <button type="button" className="st-btn st-btn-danger-outline" disabled={busy} aria-expanded={cancelOpen} onClick={() => setCancelOpen((v) => !v)}>
+              取消し
+            </button>
+          ) : null}
+        </div>
         {cancelOpen ? (
           <CancelForm busy={busy} hint={DISPATCH_MSG.cancelHint} onSubmit={(reason) => onCancel(order, reason)} onClose={() => setCancelOpen(false)} />
         ) : null}

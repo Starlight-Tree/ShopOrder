@@ -1,10 +1,11 @@
+import { NoticeBell } from '../../contact/NoticeBell';
 import type { Staff } from '../../lib/contract';
 import { ROLE_LABELS } from '../../lib/staff/orders';
 import { StaffNav } from './StaffNav';
 
 type Props = { staff: Staff; storeName: string; logoutAction: () => Promise<void> };
 
-/** スタッフ用のヘッダー: 店名・氏名・ロール・ボード/在庫・ログアウト */
+/** スタッフ用のヘッダー: 店名・氏名・ロール・ボード/在庫・お知らせ・ログアウト */
 export function StaffHeader({ staff, storeName, logoutAction }: Props) {
   return (
     <header className="st-header">
@@ -22,6 +23,7 @@ export function StaffHeader({ staff, storeName, logoutAction }: Props) {
           <span className="st-who-name">{staff.name}</span>
           <span className="tag">{ROLE_LABELS[staff.role] ?? staff.role}</span>
         </p>
+        <NoticeBell />
         <form action={logoutAction} className="st-logout">
           <button type="submit" className="st-btn st-btn-secondary">
             ログアウト

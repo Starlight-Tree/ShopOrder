@@ -2,6 +2,8 @@
 // 業務画面の Server Action。ブラウザーから呼ばれるので、毎回 Cookie のトークンを読み、API が権限を確かめる。
 // 認証切れ（401）のときは、Cookie を消してログインへ。
 import { revalidatePath } from 'next/cache';
+import { performRead } from '../../../src/contact/api';
+import type { ReadInput } from '../../../src/contact/types';
 import { clearCookieAndLogin, runWithStaffToken } from '../../../src/lib/staff/action-session';
 import { performLogout, performStockOp, performTransition } from '../../../src/lib/staff/commands';
 import { readStaffToken } from '../../../src/lib/staff/session';
@@ -18,6 +20,12 @@ export async function logoutAction(): Promise<void> {
   const token = await readStaffToken();
   if (token) await performLogout(token);
   await clearCookieAndLogin();
+}
+
+/** 店のお知らせを既読にする。画面が開いたときに自動でも呼ばれるので、認証切れでも、ここではログインへ移さない（次の更新で移る） */
+export async function readNoticesAction(input: ReadInput): Promise<{ unread: number } | null> {
+  const staffToken = await readStaffToken();
+  return staffToken ? performRead({ side: 'store', staffToken }, input) : null;
 }
 
 async function runStock(op: StockOp, prev: StockFormState, formData: FormData): Promise<StockFormState> {

@@ -1,5 +1,5 @@
 // テスト用の部品（本番のコードからは import しない）
-import type { Customers, DeliveryStats, Duration, Hourly, Overview, Products, SalesSeries, Stock, StockItem } from './types';
+import type { CustomerDetail, Customers, CustomerView, CustomerViewLog, DeliveryStats, Duration, Hourly, Overview, Products, SalesSeries, Stock, StockItem } from './types';
 
 const scope = { all_stores: true, store_id: null, store_name: null } as const;
 
@@ -180,5 +180,65 @@ export const delivery = (over: Partial<DeliveryStats> = {}): DeliveryStats => ({
     { hour: 10, capacity: 2400, booked: 20, fill_pct: 0.8 },
     { hour: 21, capacity: 600, booked: 0, fill_pct: 0 },
   ],
+  ...over,
+});
+
+// ---- 個別の顧客 ----
+
+export const VIEW_ID = '0b9f8a52-1c1f-4a53-9a51-6f1f3b1e7c11';
+export const CUSTOMER_ID = '7f3a92c1d5e84b06a1c2d3e4f5061728';
+
+export const customerView = (over: Partial<CustomerView> = {}): CustomerView => ({
+  id: VIEW_ID,
+  segment: 'at_risk',
+  label: '離れかけ',
+  reason: 'suggestion',
+  customers: 23,
+  offset: 0,
+  limit: 10,
+  items: Array.from({ length: 10 }, (_, i) => ({
+    id: i === 0 ? CUSTOMER_ID : `${String(i).padStart(4, '0')}abcd${'0'.repeat(24)}`,
+    last_order_date: '2026-12-09',
+    orders: 11,
+    spend_lumi: 9060,
+    favorite_store: '居住区本店',
+  })),
+  ...over,
+});
+
+export const customerDetail = (over: Partial<CustomerDetail> = {}): CustomerDetail => ({
+  id: CUSTOMER_ID,
+  view_id: VIEW_ID,
+  segment: 'at_risk',
+  label: '離れかけ',
+  reason: 'suggestion',
+  as_of: '2026-12-26',
+  last_order_date: '2026-12-09',
+  recency_days: 17,
+  orders: 11,
+  spend_lumi: 9060,
+  favorite_item: { name: 'カフェラテ', qty: 10 },
+  history: [
+    {
+      date: '2026-12-09',
+      store: '居住区本店',
+      fulfillment: 'delivery',
+      total_lumi: 1100,
+      items: [
+        { name: 'カフェラテ', size: 'M', temperature: 'hot', qty: 1 },
+        { name: 'チーズケーキ', size: '-', temperature: '-', qty: 1 },
+      ],
+    },
+  ],
+  views: [{ at: '2026-12-26T05:12:00Z', staff: '店長（全店）', reason: 'suggestion' }],
+  ...over,
+});
+
+export const viewLog = (over: Partial<CustomerViewLog> = {}): CustomerViewLog => ({
+  items: [
+    { id: 124, at: '2026-12-26T05:12:00Z', staff: '店長（全店）', kind: 'customer', segment: 'at_risk', label: '離れかけ', customer_id: CUSTOMER_ID, reason: 'suggestion' },
+    { id: 123, at: '2026-12-26T05:11:00Z', staff: '店長（全店）', kind: 'list', segment: 'at_risk', label: '離れかけ', customer_id: null, reason: 'suggestion' },
+  ],
+  next_before: null,
   ...over,
 });

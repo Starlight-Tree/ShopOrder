@@ -16,7 +16,7 @@ test('店頭受け取りの注文が、受付から受け渡しまで通る', as
   await page.waitForURL(/\/orders\/[A-Z0-9]+/);
   await expect(page.getByText('お支払いをお待ちしています')).toBeVisible();
   await page.getByRole('button', { name: '支払う（模擬）' }).click();
-  await expect(page.getByText('お支払いを確認しました')).toBeVisible();
+  await expect(page.locator('.shop-status')).toContainText('お支払いを確認しました'); // 下の連絡の時系列にも、同じ文が出る
   const orderUrl = page.url();
 
   // スタッフ（居住区本店）: 受付待ちに出る → 受ける → 調理開始 → 準備完了 → 渡した
@@ -40,5 +40,5 @@ test('店頭受け取りの注文が、受付から受け渡しまで通る', as
 
   // 顧客の画面（5 秒ごとの自動更新、または再読み込み）が、受け取り済みになる
   await page.goto(orderUrl);
-  await expect(page.getByText('お受け取りありがとうございました')).toBeVisible();
+  await expect(page.locator('.shop-status')).toContainText('お受け取りありがとうございました');
 });

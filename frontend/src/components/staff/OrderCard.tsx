@@ -7,6 +7,7 @@ import { DISPATCH_MSG } from '../../lib/staff/dispatch-messages';
 import { MSG } from '../../lib/staff/messages';
 import { actionButtons, elapsedMinutes, formatElapsed, isOverdue, OVERDUE_MINUTES } from '../../lib/staff/orders';
 import { OrderItems } from './BoardParts';
+import { ContactLink } from './ContactLink';
 import { CancelForm } from './dispatch/CancelForm';
 
 type Props = {
@@ -31,6 +32,7 @@ export function OrderCard({ order, now, utcOffsetHours = DEFAULT_UTC_OFFSET_HOUR
   // 「注文から 10 分超」は、店頭の受け取りの目安。宅配は枠の時刻で動くので、強調しない
   const overdue = delivery === null && isOverdue(minutes);
   const buttons = actionButtons(order.allowed_actions ?? []);
+  const cancel = buttons.find((b) => b.action === 'cancel');
   const [cancelOpen, setCancelOpen] = useState(false);
   // 調理を始めると原材料を使うので、取り消しても在庫は戻らない
   const stockUsed = order.status === 'preparing' || order.status === 'ready';
@@ -64,28 +66,21 @@ export function OrderCard({ order, now, utcOffsetHours = DEFAULT_UTC_OFFSET_HOUR
           </p>
         ) : null}
         <OrderItems items={order.items} />
-        {buttons.length > 0 ? (
-          <div className="st-actions">
-            {buttons.map((b) =>
-              b.action === 'cancel' ? (
-                <button
-                  key={b.action}
-                  type="button"
-                  className="st-btn st-btn-danger-outline"
-                  disabled={busy}
-                  aria-expanded={cancelOpen}
-                  onClick={() => setCancelOpen((v) => !v)}
-                >
-                  {b.label}
-                </button>
-              ) : (
-                <button key={b.action} type="button" className="st-btn st-btn-primary" disabled={busy} onClick={() => void onAct(order, b.action)}>
-                  {b.label}
-                </button>
-              ),
-            )}
-          </div>
-        ) : null}
+        <div className="st-actions">
+          {buttons
+            .filter((b) => b.action !== 'cancel')
+            .map((b) => (
+              <button key={b.action} type="button" className="st-btn st-btn-primary" disabled={busy} onClick={() => void onAct(order, b.action)}>
+                {b.label}
+              </button>
+            ))}
+          <ContactLink publicId={order.public_id} />
+          {cancel ? (
+            <button type="button" className="st-btn st-btn-danger-outline" disabled={busy} aria-expanded={cancelOpen} onClick={() => setCancelOpen((v) => !v)}>
+              {cancel.label}
+            </button>
+          ) : null}
+        </div>
         {cancelOpen ? (
           <CancelForm
             busy={busy}

@@ -1,15 +1,19 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { feed } from '../../../src/contact/testing';
 import { staffUser } from '../../../src/lib/staff/test-fixtures';
 import CourierLayout from './layout';
 
-const mocks = vi.hoisted(() => ({ getSession: vi.fn(), redirect: vi.fn() }));
+const mocks = vi.hoisted(() => ({ getSession: vi.fn(), loadNotices: vi.fn(), redirect: vi.fn() }));
 vi.mock('../../../src/lib/staff/session', () => ({ getSession: mocks.getSession }));
-vi.mock('next/navigation', () => ({ redirect: mocks.redirect }));
+vi.mock('../../../src/contact/api', () => ({ loadNotices: mocks.loadNotices }));
+vi.mock('./actions', () => ({ readNoticesAction: vi.fn() }));
+vi.mock('next/navigation', () => ({ redirect: mocks.redirect, usePathname: () => '/staff/courier' }));
 vi.mock('../(console)/actions', () => ({ logoutAction: vi.fn(async () => {}) }));
 
 beforeEach(() => {
   mocks.getSession.mockReset();
+  mocks.loadNotices.mockReset().mockResolvedValue(feed({ unread: 2 }));
   mocks.redirect.mockReset().mockImplementation((to: string) => {
     throw new Error(`REDIRECT:${to}`);
   });
@@ -48,14 +52,23 @@ describe('/staff/courier の layout: 認証の門', () => {
 
   it('ヘッダーが出る・出ないで、本文の枠は同じ位置（本文の部品が作り直されない）', async () => {
     mocks.getSession.mockResolvedValue(ok('courier'));
-    const withHeader = await CourierLayout({ children: <p>配達の一覧</p> });
+    const view = render(await CourierLayout({ children: <input aria-label="欄" /> }));
+    fireEvent.change(screen.getByLabelText('欄'), { target: { value: '48' } });
     mocks.getSession.mockResolvedValue({ kind: 'unavailable' });
-    const without = await CourierLayout({ children: <p>配達の一覧</p> });
-    const slots = (node: unknown) => (node as { props: { children: Array<{ type?: unknown } | null> } }).props.children;
-    expect(slots(withHeader)).toHaveLength(2);
-    expect(slots(without)).toHaveLength(2);
-    expect(slots(without)[0]).toBeNull();
-    expect(slots(withHeader)[1]!.type).toBe(slots(without)[1]!.type);
+    view.rerender(await CourierLayout({ children: <input aria-label="欄" /> }));
+    expect(screen.queryByRole('button', { name: 'ログアウト' })).toBeNull();
+    expect(screen.getByLabelText('欄')).toHaveValue('48');
+  });
+
+  it('ヘッダーに、配達員のトークンで読んだお知らせ（未読の数）を出す。読めなくても、本文は出す', async () => {
+    mocks.getSession.mockResolvedValue(ok('courier'));
+    const view = await renderLayout();
+    expect(mocks.loadNotices).toHaveBeenCalledWith({ side: 'courier', staffToken: 'tok' });
+    expect(screen.getByRole('button', { name: 'お知らせ（未読 2 件）' })).toBeInTheDocument();
+    view.unmount();
+    mocks.loadNotices.mockResolvedValue(null);
+    await renderLayout();
+    expect(screen.getByText('配達の一覧')).toBeInTheDocument();
   });
 
   it('配達員でなければ（スタッフ・店長）、/staff へ。配達の画面は見せない', async () => {

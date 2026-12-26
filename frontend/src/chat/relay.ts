@@ -2,12 +2,12 @@
 // 利用者は Cookie から決め、本文では受け取らない。応答の SSE は、そのまま流す。
 import { API_BASE } from '../lib/server-api';
 import type { ShopCtx } from '../lib/shop/types';
+import { isUuid } from '../lib/uuid';
 import { MAX_CONTENT_CHARS } from './errors';
 
-const THREAD_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const MAX_BODY_BYTES = 8_000;
 
-export const isThreadId = (v: unknown): v is string => typeof v === 'string' && THREAD_ID.test(v);
+export const isThreadId = isUuid;
 
 const refuse = (status: number, code: string) => Response.json({ code }, { status, headers: { 'cache-control': 'no-store' } });
 

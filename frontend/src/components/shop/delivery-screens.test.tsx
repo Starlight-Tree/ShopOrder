@@ -13,6 +13,7 @@ import { OrderAutoRefresh } from './OrderAutoRefresh';
 import { OrderList } from './OrderList';
 import { OrderStepper } from './OrderStepper';
 import { OrderView } from './OrderView';
+import { closedThread } from '../../contact/testing';
 import { ShopHeader } from './ShopHeader';
 
 const nav = vi.hoisted(() => {
@@ -414,7 +415,7 @@ describe('確認カード（宅配）', () => {
 // ---- 注文 ----
 
 describe('注文の画面（宅配）', () => {
-  const baseProps = { serverNow: '2026-11-22T03:00:00Z', devTools: false, payAction: noop, cancelAction: noop };
+  const baseProps = { serverNow: '2026-11-22T03:00:00Z', devTools: false, payAction: noop, cancelAction: noop, thread: closedThread(), sendAction: vi.fn() };
   const view = (over: Partial<Order> = {}, delivery: Partial<OrderDelivery> = {}, props = {}) =>
     render(<OrderView order={deliveryOrder({ can_pay: false, can_cancel: false, ...over, delivery: orderDelivery(delivery) })} {...baseProps} {...props} />);
   const stepItems = () => within(screen.getByRole('list', { name: '注文と配達の進み' })).getAllByRole('listitem');

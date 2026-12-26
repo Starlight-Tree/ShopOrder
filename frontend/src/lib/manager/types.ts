@@ -161,3 +161,38 @@ export type Customers = {
   at_risk_customers: number | null;
   cohorts: { rows: CohortRow[]; max_offset: number };
 };
+
+// ---- 個別の顧客（仮名 ID だけ。氏名・住所・注文番号・時刻は返らない） ----
+
+export type ViewReason = 'inquiry' | 'suggestion' | 'improvement';
+/** 理由を選んで開いた、区分の顧客の一覧（10 人ずつ）。開いて 60 分で見られなくなる */
+export type CustomerView = {
+  id: string;
+  segment: SegmentKey;
+  label: string;
+  reason: ViewReason;
+  customers: number;
+  offset: number;
+  limit: number;
+  items: { id: string; last_order_date: string; orders: number; spend_lumi: number; favorite_store: string | null }[];
+};
+export type CustomerDetail = {
+  id: string;
+  view_id: string;
+  segment: SegmentKey;
+  label: string;
+  reason: ViewReason;
+  as_of: string;
+  last_order_date: string;
+  recency_days: number;
+  orders: number;
+  spend_lumi: number;
+  favorite_item: { name: string; qty: number } | null;
+  history: { date: string; store: string; fulfillment: 'pickup' | 'delivery'; total_lumi: number; items: { name: string; size: string; temperature: string; qty: number }[] }[];
+  /** この顧客を開いた記録の、新しい 10 件（今回の分を含む） */
+  views: { at: string; staff: string; reason: ViewReason }[];
+};
+export type CustomerViewLog = {
+  items: { id: number; at: string; staff: string; kind: 'list' | 'customer'; segment: SegmentKey; label: string; customer_id: string | null; reason: ViewReason }[];
+  next_before: number | null;
+};

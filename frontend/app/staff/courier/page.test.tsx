@@ -1,20 +1,25 @@
 import { isValidElement, type ComponentProps, type ReactElement, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CourierBoard } from '../../../src/components/courier/CourierBoard';
+import { thread } from '../../../src/contact/testing';
 import { delivery } from '../../../src/lib/staff/courier-test-fixtures';
 import { MSG } from '../../../src/lib/staff/messages';
 import { staffUser } from '../../../src/lib/staff/test-fixtures';
 import CourierPage from './page';
 
-const mocks = vi.hoisted(() => ({ requireStaff: vi.fn(), load: vi.fn(), redirect: vi.fn() }));
+const mocks = vi.hoisted(() => ({ requireStaff: vi.fn(), load: vi.fn(), loadThread: vi.fn(), redirect: vi.fn() }));
 vi.mock('../../../src/lib/staff/session', () => ({ requireStaff: mocks.requireStaff }));
 vi.mock('../../../src/lib/staff/courier-loaders', () => ({ loadCourierDeliveries: mocks.load }));
+vi.mock('../../../src/contact/api', () => ({ loadThread: mocks.loadThread }));
 vi.mock('next/navigation', () => ({ redirect: mocks.redirect }));
-vi.mock('./actions', () => ({ courierAction: vi.fn() }));
+vi.mock('./actions', () => ({ courierAction: vi.fn(), sendMessageAction: vi.fn() }));
+
+const noParams = { searchParams: Promise.resolve({}) };
 
 beforeEach(() => {
   mocks.requireStaff.mockReset();
   mocks.load.mockReset();
+  mocks.loadThread.mockReset();
   mocks.redirect.mockReset().mockImplementation((to: string) => {
     throw new Error(`REDIRECT:${to}`);
   });
@@ -38,13 +43,13 @@ function findBoard(node: ReactNode): ReactElement<ComponentProps<typeof CourierB
   }
   throw new Error('CourierBoard が見つからない');
 }
-const renderPage = async () => findBoard(await CourierPage()).props;
+const renderPage = async (params: Record<string, string> = {}) => findBoard(await CourierPage({ searchParams: Promise.resolve(params) })).props;
 
 describe('/staff/courier の page: 門（layout は画面の移動で再実行されないので、page でも確かめる）', () => {
   it('配達員でなければ（スタッフ・店長）、一覧を取らずに /staff へ', async () => {
     for (const role of ['staff', 'manager'] as const) {
       mocks.requireStaff.mockResolvedValue(as(role));
-      await expect(CourierPage()).rejects.toThrow(/^REDIRECT:\/staff$/);
+      await expect(CourierPage(noParams)).rejects.toThrow(/^REDIRECT:\/staff$/);
     }
     expect(mocks.load).not.toHaveBeenCalled();
   });
@@ -52,14 +57,14 @@ describe('/staff/courier の page: 門（layout は画面の移動で再実行�
   it('一覧が 401 なら、Cookie を消す経路（/staff/expired）へ', async () => {
     mocks.requireStaff.mockResolvedValue(as('courier'));
     mocks.load.mockResolvedValue({ state: 'unauthorized' });
-    await expect(CourierPage()).rejects.toThrow('REDIRECT:/staff/expired');
+    await expect(CourierPage(noParams)).rejects.toThrow('REDIRECT:/staff/expired');
   });
 
   it('requireStaff 自身のリダイレクト（Cookie なし・認証切れ）は、そのまま通す', async () => {
     mocks.requireStaff.mockImplementation(async () => {
       throw new Error('REDIRECT:/staff/login');
     });
-    await expect(CourierPage()).rejects.toThrow('REDIRECT:/staff/login');
+    await expect(CourierPage(noParams)).rejects.toThrow('REDIRECT:/staff/login');
     expect(mocks.load).not.toHaveBeenCalled();
   });
 });
@@ -99,5 +104,36 @@ describe('/staff/courier の page: 一覧と、失敗の文の選び分け', () 
     mocks.requireStaff.mockResolvedValue(null);
     expect(await renderPage()).toMatchObject({ deliveries: null, errorMessage: MSG.unreachable });
     expect(mocks.load).not.toHaveBeenCalled();
+  });
+});
+
+describe('/staff/courier の page: 連絡（?contact=）', () => {
+  beforeEach(() => {
+    mocks.requireStaff.mockResolvedValue(as('courier'));
+    mocks.load.mockResolvedValue({ state: 'ok', data: [delivery()] });
+  });
+
+  it('開いている 1 件の分だけ、配達員のトークンで読む。指定が無い・形が違うときは読まない', async () => {
+    mocks.loadThread.mockResolvedValue({ state: 'ok', data: thread() });
+    expect((await renderPage({ contact: 'K7M2Q9XD' })).contact).toEqual({ publicId: 'K7M2Q9XD', thread: thread(), gone: false });
+    expect(mocks.loadThread).toHaveBeenCalledTimes(1);
+    expect(mocks.loadThread).toHaveBeenCalledWith({ side: 'courier', staffToken: 'tok-1' }, 'K7M2Q9XD');
+    expect((await renderPage()).contact).toBeNull();
+    expect((await renderPage({ contact: '../orders' })).contact).toBeNull();
+    expect(mocks.loadThread).toHaveBeenCalledTimes(1);
+  });
+
+  it('連絡だけが読めなくても（接続できない・5xx）、配達の一覧は出し、欄は開いたままにする。担当を外れたとは扱わない', async () => {
+    for (const unreachable of [true, false]) {
+      mocks.loadThread.mockResolvedValue({ state: 'error', unreachable });
+      expect(await renderPage({ contact: 'K7M2Q9XD' })).toMatchObject({ deliveries: [delivery()], contact: { publicId: 'K7M2Q9XD', thread: null, gone: false } });
+    }
+    mocks.requireStaff.mockResolvedValue(null); // API に聞けない
+    expect(await renderPage({ contact: 'K7M2Q9XD' })).toMatchObject({ deliveries: null, contact: { publicId: 'K7M2Q9XD', thread: null, gone: false } });
+  });
+
+  it('担当を外れた・終わった配達（404）は、その印を付けて渡す。配達の一覧は出す', async () => {
+    mocks.loadThread.mockResolvedValue({ state: 'missing' });
+    expect(await renderPage({ contact: 'K7M2Q9XD' })).toMatchObject({ deliveries: [delivery()], contact: { publicId: 'K7M2Q9XD', thread: null, gone: true } });
   });
 });
