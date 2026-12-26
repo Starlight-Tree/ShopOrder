@@ -90,6 +90,7 @@ services:
       CHAT_MODEL: "${CHAT_MODEL:-mock}"
       # 会話ログの保存期間（日。1〜365）。過ぎた会話は読めなくなり、worker が消す（worker と同じ値にする）
       CHAT_RETENTION_DAYS: "${CHAT_RETENTION_DAYS:-30}"
+      CONTACT_RETENTION_DAYS: "${CONTACT_RETENTION_DAYS:-30}" # 注文ごとの連絡。終わった注文から数える（同じく 1〜365。worker と同じ値）
       # 開発の便宜（本番では使わない。APP_ENV が development / test 以外のときは、AUTH_MODE=dev も ORDER_HOURS_CHECK=off も、それぞれ起動を拒否する）:
       #   AUTH_MODE=dev … 顧客はヘッダー X-Dev-User で入る（Google ログインは P6）。
       #   ORDER_HOURS_CHECK=off … 営業時間・定休日・ラストオーダー・販売時間帯を見ない（いつでも注文を試せる）。季節の期間と臨時休業は、off でも見る。
@@ -140,6 +141,7 @@ services:
       IDEMPOTENCY_SWEEP: "${IDEMPOTENCY_SWEEP:-off}"
       # 保存期間を過ぎた会話を消す（api と同じ値）
       CHAT_RETENTION_DAYS: "${CHAT_RETENTION_DAYS:-30}"
+      CONTACT_RETENTION_DAYS: "${CONTACT_RETENTION_DAYS:-30}" # 注文ごとの連絡（api と同じ値）
     depends_on:
       db:
         condition: service_healthy

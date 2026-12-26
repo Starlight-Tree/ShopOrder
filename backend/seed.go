@@ -26,12 +26,13 @@ func staffPassword() string {
 	return "oasis-demo-pass" // ダミーで、秘密ではない（docs/api.md）
 }
 
-// resetOrder はリセットで消す順（外部キーの子から親へ）。台帳（stock_movements・order_events）は、SET LOCAL shop_order.allow_ledger_reset = 'on' のときだけ消せる。
+// resetOrder はリセットで消す順（外部キーの子から親へ）。台帳（stock_movements・order_events・customer_view_log など）は、SET LOCAL shop_order.allow_ledger_reset = 'on' のときだけ消せる。
 var resetOrder = []string{
 	"chat_tool_calls", "chat_messages", "chat_threads", "chat_usage",
+	"notifications", "order_messages",
 	"loyalty_ledger", "stock_reservation_lines", "stock_reservations", "payments", "idempotency_keys", "order_events", "order_items", "deliveries", "orders",
 	"store_order_counters", "checkout_proposals", "cart_items", "carts", "addresses", "delivery_slots", "users", "staff_sessions", "staff_login_attempts",
-	"couriers", "staff_accounts",
+	"couriers", "customer_view_log", "staff_accounts",
 	"stock_movements", "stock_balances", "recipe_lines", "stock_items",
 	"menu_variants", "menu_items", "store_closures", "store_zones", "zone_travel_minutes", "delivery_zones", "stores", "areas",
 }

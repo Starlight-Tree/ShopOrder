@@ -12,6 +12,11 @@ const (
 	idempotencyKeyMax      = 64
 	maxUnpaidOrders        = 2   // 1 人が同時に持てる、未払い（placed）の注文の数。超えたら 409
 	reasonMax              = 200 // 取消し・調整の理由の文字数
+	contactMaxChars        = 200 // 注文ごとの連絡 1 通の文字数（コードポイント。order_messages の CHECK と同じ）
+	contactMaxPerMinute    = 10  // 1 つの注文に、同じ側（顧客・店・配達員）から 1 分に送れる連絡の数
+	noticeListLimit        = 30  // お知らせの一覧に出す件数（新しい順）
+	customerViewPage       = 10  // 顧客の一覧の 1 回分
+	customerViewLogPage    = 50  // 操作履歴の 1 回分
 	loginMaxFailures       = 5   // email ごとに、この窓の中で許す失敗の回数（超えたら 429）
 	loginMaxPerIP          = 30  // 接続元（IP）ごとの、同じ窓の上限（email を変えながらの総当たり。店の全員が同じ IP でも足りる数）
 	loginMaxTotal          = 300 // 全体の、同じ窓の上限（IP も変えながらの総当たり。超えると、窓が過ぎるまでスタッフの新しいログインが全員止まる）
@@ -28,4 +33,5 @@ const (
 	reservationTTL  = 15 * time.Minute // 確定から支払いまでの在庫の確保の期間
 	staffSessionTTL = 12 * time.Hour
 	loginWindow     = 15 * time.Minute
+	customerViewTTL = 60 * time.Minute // 理由を選んで開いた、顧客の一覧の有効期間
 )

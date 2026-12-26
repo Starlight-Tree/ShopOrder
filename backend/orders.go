@@ -299,9 +299,12 @@ func listOrdersForStaff(storeID *int, statuses []string) []staffOrderOut {
 
 // ---- 書き込みの共通部品 ----
 
-func orderEvent(t *tx, orderID int, from *string, to, actorType string, actorID *string, reason *string, now time.Time) {
-	t.exec("INSERT INTO order_events (order_id, from_status, to_status, actor_type, actor_id, reason, at) VALUES ($1, $2, $3, $4, $5, $6, $7)",
-		orderID, from, to, actorType, actorID, reason, now)
+// orderEvent は注文の履歴に 1 行足して、お知らせを作る（notifications.go）。履歴の ID を返す。
+func orderEvent(t *tx, orderID int, from *string, to, actorType string, actorID *string, reason *string, now time.Time) int {
+	id := t.one("INSERT INTO order_events (order_id, from_status, to_status, actor_type, actor_id, reason, at) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id",
+		orderID, from, to, actorType, actorID, reason, now).i("id")
+	notifyOrderEvent(t, orderID, id, from, to, actorType, reason, now)
+	return id
 }
 
 // lockOrder は注文の行を FOR UPDATE で押さえる。他人の注文・他店の注文は 404（存在を教えない）。

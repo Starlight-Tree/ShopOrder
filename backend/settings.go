@@ -252,3 +252,6 @@ func analyticsPseudonymKey(allowDevDefault bool) []byte {
 
 // chatRetentionDays は会話ログの保存期間（日）。1〜365 の整数。呼ぶたびに環境変数を読む。
 func chatRetentionDays() int { return envIntRange("CHAT_RETENTION_DAYS", "30", 1, 365) }
+
+// contactRetentionDays は、注文が終わってから、その注文の連絡を残す日数。1〜365 の整数。
+func contactRetentionDays() int { return envIntRange("CONTACT_RETENTION_DAYS", "30", 1, 365) }

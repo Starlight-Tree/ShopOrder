@@ -30,7 +30,7 @@ const (
 
 var dailyTables = []string{"daily_store_summary", "daily_store_item_sales", "daily_store_hourly", "daily_stock_levels", "daily_stock_waste",
 	"daily_delivery_stats", "daily_delivery_slots"}
-var customerTables = []string{"customer_rfm", "customer_monthly"}
+var customerTables = []string{"customer_rfm", "customer_monthly", "customer_orders"}
 
 // keyChanged は仮名 ID の鍵が、前に集計を作ったときと違う。
 type keyChanged struct{ msg string }
@@ -198,7 +198,7 @@ func buildDays(t *tx, start, end dateOnly, offsetHours int, now time.Time) []cou
 
 // ---- 顧客（仮名 ID）----
 
-// buildCustomers は顧客の表（RFM・月ごと）を、確定した日（today の手前）の注文から作り直す。仮名 ID の対応は、足りない顧客だけ足す。
+// buildCustomers は顧客の表（RFM・月ごと・1 件ごとの注文）を、確定した日（today の手前）の注文から作り直す。仮名 ID の対応は、足りない顧客だけ足す。
 func buildCustomers(t *tx, today dateOnly, key []byte, now time.Time, rekey bool) []countKV {
 	fingerprint := keyFingerprint(key)
 	if row := t.one("SELECT value FROM analytics.build_state WHERE key = 'key_fingerprint'"); row != nil && row.s("value") != fingerprint {
@@ -241,7 +241,15 @@ func buildCustomers(t *tx, today dateOnly, key []byte, now time.Time, rekey bool
 		"SELECT p.pseudonym_id, (o.business_date - (EXTRACT(DAY FROM o.business_date)::int - 1)), count(*), sum(o.total_lumi) "+
 		"FROM orders o JOIN analytics.customer_pseudonyms p ON p.user_id = o.user_id "+
 		"WHERE o.status = 'completed' AND o.business_date < $1 GROUP BY 1, 2", today.String())
-	return []countKV{{"customer_pseudonyms", len(users)}, {"customer_rfm", len(stats)}, {"customer_monthly", int(monthly)}}
+
+	// 個別の顧客の画面用。RFM と同じ期間の注文を、注文番号・時刻を落として、その日の何件目かで並べる
+	t.exec("DELETE FROM analytics.customer_orders")
+	orders := t.exec("INSERT INTO analytics.customer_orders (pseudonym_id, business_date, seq, store_id, store_name, fulfillment, total_lumi, items, built_at) "+
+		"SELECT p.pseudonym_id, o.business_date, row_number() OVER (PARTITION BY o.user_id, o.business_date ORDER BY o.placed_at, o.id), o.store_id, s.name, o.fulfillment, o.total_lumi, "+
+		"  (SELECT COALESCE(jsonb_agg(jsonb_build_object('name', i.name, 'size', i.size, 'temperature', i.temperature, 'qty', i.qty) ORDER BY i.id), '[]') FROM order_items i WHERE i.order_id = o.id), $3 "+
+		"FROM orders o JOIN analytics.customer_pseudonyms p ON p.user_id = o.user_id JOIN stores s ON s.id = o.store_id "+
+		"WHERE o.status = 'completed' AND o.business_date >= $1 AND o.business_date < $2", windowStart.String(), today.String(), now)
+	return []countKV{{"customer_pseudonyms", len(users)}, {"customer_rfm", len(stats)}, {"customer_monthly", int(monthly)}, {"customer_orders", int(orders)}}
 }
 
 // ---- 全体 ----

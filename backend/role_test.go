@@ -7,7 +7,8 @@ import (
 	"testing"
 )
 
-var ledgerTables = []string{"loyalty_ledger", "order_events", "stock_movements"}
+// ledgerTables は追記のみの表（台帳・注文の履歴・顧客を見た操作履歴）。
+var ledgerTables = []string{"customer_view_log", "loyalty_ledger", "order_events", "stock_movements"}
 
 // sqlState は sql を 1 つのトランザクションで流し、失敗したときの SQLSTATE を返す（通れば空）。
 func sqlState(sqls ...string) (state string) {
@@ -30,7 +31,7 @@ func sqlState(sqls ...string) (state string) {
 func TestAppRoleCannotChangeTheLedger(t *testing.T) {
 	newTestDB(t)
 	const denied = "42501" // insufficient_privilege
-	column := map[string]string{"loyalty_ledger": "points", "order_events": "reason", "stock_movements": "reason"}
+	column := map[string]string{"customer_view_log": "reason", "loyalty_ledger": "points", "order_events": "reason", "stock_movements": "reason"}
 	for _, table := range ledgerTables {
 		for _, q := range []string{
 			"UPDATE " + table + " SET " + column[table] + " = " + column[table],

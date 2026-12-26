@@ -35,6 +35,7 @@ func checkStartup() (err error) {
 	}()
 	checkStartupAuth() // 本番相当の環境で、開発専用の設定が残っていたら、ここで起動を拒否する
 	checkStartupDelivery()
+	checkStartupContact()
 	checkStartupChat()
 	return nil
 }

@@ -12,13 +12,14 @@ import (
 	"unicode/utf8"
 )
 
-// routes は全経路。登録の順は、Python の app.include_router の順（cart・orders・staff・analytics・宅配・chat）のあとに /health・/api/stores・/api/menu。
+// routes は全経路。登録の順は、Python の app.include_router の順（cart・orders・staff・analytics・宅配・chat。連絡とお知らせは、Go で足した）のあとに /health・/api/stores・/api/menu。
 func (s *server) routes() {
 	s.routesCart()
 	s.routesOrders()
 	s.routesStaff()
 	s.routesAnalytics()
 	s.routesDelivery()
+	s.routesMessages()
 	s.routesChat()
 	s.route("/api/stores", on("GET", s.listStores))
 	s.route("/api/menu", on("GET", s.menu))

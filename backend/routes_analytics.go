@@ -1,7 +1,7 @@
 package main
 
 // 分析（P4）の API。店長は全店（?store_id= で 1 店に絞れる）、店舗スタッフは自店の売上・在庫だけ。
-// 顧客・配達員は使えない（顧客は 401、配達員は 403）。顧客の分析（RFM・コホート）は、全店の店長だけ（店舗スタッフと、店に属する店長は 403）。
+// 顧客・配達員は使えない（顧客は 401、配達員は 403）。顧客の分析（RFM・コホート）と、個別の顧客（customer_views.go）は、全店の店長だけ（店舗スタッフと、店に属する店長は 403）。
 
 import (
 	"net/http"
@@ -32,6 +32,10 @@ func (s *server) routesAnalytics() {
 	s.route("/api/analytics/stock", on("GET", s.analyticsStockH))
 	s.route("/api/analytics/delivery", on("GET", s.analyticsDeliveryH))
 	s.route("/api/analytics/customers", on("GET", s.customersH))
+	s.route("/api/analytics/customer-views", on("POST", s.openCustomerViewH))
+	s.route("/api/analytics/customer-views/{view_id}", on("GET", s.customerViewH))
+	s.route("/api/analytics/customer-views/{view_id}/customers/{customer_id}", on("GET", s.customerDetailH))
+	s.route("/api/analytics/customer-view-log", on("GET", s.customerViewLogH))
 }
 
 func (s *server) overviewH(w http.ResponseWriter, r *http.Request) {
@@ -145,10 +149,61 @@ func (s *server) analyticsDeliveryH(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out, nil)
 }
 
-func (s *server) customersH(w http.ResponseWriter, r *http.Request) {
-	staff := orderStaff(r)
-	if staff.role != "manager" || staff.storeID != nil {
-		fail(403, "forbidden") // 顧客の分析は、全店の店長だけ（顧客全体の集計で、店に分けられない）
+// allStoresManager は全店の店長。顧客の分析は、全店の店長だけ（顧客全体の集計で、店に分けられない）。
+func allStoresManager(r *http.Request) staffUser {
+	staff := managerStaff(r)
+	if staff.storeID != nil {
+		fail(403, "forbidden")
 	}
+	return staff
+}
+
+func (s *server) customersH(w http.ResponseWriter, r *http.Request) {
+	allStoresManager(r)
 	writeJSON(w, http.StatusOK, inTx(func(t *tx) customersOut { return analyticsCustomers(t, analyticsToday()) }), nil)
+}
+
+// ---- 個別の顧客 ----
+
+func (s *server) openCustomerViewH(w http.ResponseWriter, r *http.Request) {
+	b := readBody(r)
+	staff := allStoresManager(r)
+	var v validation
+	br := v.object(b)
+	segment, reason := "", ""
+	if br != nil {
+		segment = br.literalField("segment", segments, true, "")
+		reason = br.literalField("reason", viewReasons, true, "")
+	}
+	v.finish(br)
+	writeJSON(w, http.StatusCreated, openCustomerView(staff.id, segment, reason), nil)
+}
+
+func (s *server) customerViewH(w http.ResponseWriter, r *http.Request) {
+	staff := allStoresManager(r)
+	var v validation
+	viewID, _ := v.pathUUID("view_id", r.PathValue("view_id"))
+	offset := 0
+	if p := intPtr(v.queryInt(r, "offset", i64(0), nil)); p != nil {
+		offset = *p
+	}
+	v.finish(nil)
+	writeJSON(w, http.StatusOK, readCustomerView(staff.id, viewID, offset), nil)
+}
+
+func (s *server) customerDetailH(w http.ResponseWriter, r *http.Request) {
+	staff := allStoresManager(r)
+	var v validation
+	viewID, _ := v.pathUUID("view_id", r.PathValue("view_id"))
+	id, _ := v.pathString(r, "customer_id", 32)
+	v.finish(nil)
+	writeJSON(w, http.StatusOK, readCustomer(staff.id, viewID, id), nil)
+}
+
+func (s *server) customerViewLogH(w http.ResponseWriter, r *http.Request) {
+	allStoresManager(r)
+	var v validation
+	before := v.queryInt(r, "before", i64(1), nil)
+	v.finish(nil)
+	writeJSON(w, http.StatusOK, listCustomerViewLog(before), nil)
 }

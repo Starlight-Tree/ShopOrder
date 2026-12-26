@@ -1,7 +1,7 @@
 package main
 
 // worker: 30 秒ごとに、支払い期限を過ぎた注文を取り消して在庫の確保を戻す（expireStale）。宅配（P2）の模擬の進行（mockTick。既定は off）と、
-// 保存期間を過ぎた会話の削除（purgeExpiredChats）も、ここで回す。
+// 保存期間を過ぎた会話・連絡の削除（purgeExpiredChats・purgeExpiredMessages）も、ここで回す。
 // 1 日 1 回、夜間に、在庫の台帳と残高を照合する（nightlyReconcile。RECONCILE_HOUR）。
 //
 //	api worker
@@ -28,13 +28,14 @@ func workerInterval() time.Duration {
 	return time.Duration(f * float64(time.Second))
 }
 
-// workerRunOnce は 1 回の巡回。戻した注文の件数を返す（期限切れの提案・古いログイン試行・期限切れのセッションの掃除も、ここで行う）。
+// workerRunOnce は 1 回の巡回。戻した注文の件数を返す（期限切れの提案・古いログイン試行・期限切れのセッション・古いお知らせの掃除も、ここで行う）。
 // 続けて、模擬の配達を進める（DELIVERY_PROVIDER=mock かつ DELIVERY_MOCK_AUTOPILOT=on のときだけ）。
 func workerRunOnce() int {
 	restored := expireStale()
 	sweepRun()
 	mockTick(utcNow())
 	purgeExpiredChats(purgeBatch)
+	purgeExpiredMessages(purgeBatch)
 	return restored
 }
 
@@ -44,7 +45,14 @@ func workerMain() int {
 		logf("設定エラー: %v", err)
 		return 1
 	}
-	if err := checkSettings(func() { reconcileHour(); localUTCOffsetHours(); idempotencySweep(); chatRetentionDays(); dbRole() }); err != nil {
+	if err := checkSettings(func() {
+		reconcileHour()
+		localUTCOffsetHours()
+		idempotencySweep()
+		chatRetentionDays()
+		checkStartupContact()
+		dbRole()
+	}); err != nil {
 		logf("設定エラー: %v", err)
 		return 1
 	}

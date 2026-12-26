@@ -525,14 +525,19 @@ type customersOut struct {
 	Cohorts           cohortsOut       `json:"cohorts"`
 }
 
-func analyticsCustomers(t *tx, today dateOnly) customersOut {
-	gridCounts := map[[2]int]int{}
-	total := 0
+// customerCounts は区分と R×F の人数（隠すセルは nil）と、顧客の合計（隠していない、そのままの数）。
+func customerCounts(t *tx) (segs map[string]*int, cells map[[2]int]*int, total int) {
+	grid := map[[2]int]int{}
 	for _, r := range t.all("SELECT r_score, f_score, count(*)::int AS n FROM analytics.customer_rfm GROUP BY r_score, f_score") {
-		gridCounts[[2]int{r.i("r_score"), r.i("f_score")}] = r.i("n")
+		grid[[2]int{r.i("r_score"), r.i("f_score")}] = r.i("n")
 		total += r.i("n")
 	}
-	shown, gridShown := suppressCustomers(gridCounts, minCell)
+	segs, cells = suppressCustomers(grid, minCell)
+	return
+}
+
+func analyticsCustomers(t *tx, today dateOnly) customersOut {
+	shown, gridShown, total := customerCounts(t)
 	stats := t.one("SELECT count(*)::int AS n, count(*) FILTER (WHERE orders >= 2)::int AS repeat, COALESCE(sum(spend_lumi), 0)::bigint AS spend, " +
 		"COALESCE(sum(orders), 0)::bigint AS orders, max(as_of) AS as_of FROM analytics.customer_rfm")
 	var shownTotal *int

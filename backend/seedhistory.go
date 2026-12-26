@@ -1156,7 +1156,7 @@ func resetAnalytics(t *tx) {
 		return
 	}
 	for _, table := range []string{"daily_store_summary", "daily_store_item_sales", "daily_store_hourly", "daily_stock_levels", "daily_stock_waste",
-		"daily_delivery_stats", "daily_delivery_slots", "customer_rfm", "customer_monthly", "customer_pseudonyms", "build_state"} {
+		"daily_delivery_stats", "daily_delivery_slots", "customer_rfm", "customer_monthly", "customer_orders", "customer_pseudonyms", "build_state"} {
 		t.exec("DELETE FROM analytics." + table) // 固定の表名
 	}
 }

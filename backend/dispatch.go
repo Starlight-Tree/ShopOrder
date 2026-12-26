@@ -32,8 +32,8 @@ func setCourierZone(t *tx, courierID, zoneID *int, now time.Time) {
 	}
 }
 
-// moveOrder は注文の状態を進めて履歴に残す。遷移の表にない遷移は 409。extra は、同じ UPDATE で入れる列（ready_at など。列名はこのファイルの固定の名前だけ）。
-func moveOrder(t *tx, order row, toStatus, actorType string, actorID, reason *string, now time.Time, extra ...kv) {
+// moveOrder は注文の状態を進めて履歴に残す（履歴の ID を返す）。遷移の表にない遷移は 409。extra は、同じ UPDATE で入れる列（ready_at など。列名はこのファイルの固定の名前だけ）。
+func moveOrder(t *tx, order row, toStatus, actorType string, actorID, reason *string, now time.Time, extra ...kv) int {
 	checkTransition(order.s("status"), toStatus, actorType, "invalid_transition")
 	sets := []string{"status = $1"}
 	args := []any{toStatus}
@@ -44,8 +44,9 @@ func moveOrder(t *tx, order row, toStatus, actorType string, actorID, reason *st
 	args = append(args, order.i("id"))
 	t.exec("UPDATE orders SET "+strings.Join(sets, ", ")+" WHERE id = $"+strconv.Itoa(len(args)), args...)
 	from := order.s("status")
-	orderEvent(t, order.i("id"), &from, toStatus, actorType, actorID, reason, now)
+	eventID := orderEvent(t, order.i("id"), &from, toStatus, actorType, actorID, reason, now)
 	order["status"] = toStatus
+	return eventID
 }
 
 // deliveryOrderLock は宅配の注文の行を FOR UPDATE で押さえる。他店・他人の注文は 404。宅配でない注文は、店には 409（できない操作）、配達員には 404（自分の配達ではない）。
@@ -71,15 +72,19 @@ func ownDelivery(t *tx, courier staffUser, publicID string) (row, row) {
 
 func doAssign(t *tx, order, d row, courierID int, actorType string, actorID *string, now time.Time) {
 	reason := ptr("courier:" + strconv.Itoa(courierID))
+	var eventID int
 	switch order.s("status") {
 	case "ready":
-		moveOrder(t, order, "assigned", actorType, actorID, reason, now)
+		eventID = moveOrder(t, order, "assigned", actorType, actorID, reason, now)
 	case "assigned": // 担当の付け替え（状態は変わらない。履歴だけ残す）
-		orderEvent(t, order.i("id"), ptr("assigned"), "assigned", actorType, actorID, reason, now)
+		eventID = orderEvent(t, order.i("id"), ptr("assigned"), "assigned", actorType, actorID, reason, now)
 	default:
 		fail(409, "invalid_transition")
 	}
 	t.exec("UPDATE deliveries SET status = 'assigned', courier_id = $1, assigned_at = $2 WHERE id = $3", courierID, now, d.i("id"))
+	if d.isNull("courier_id") || d.i("courier_id") != courierID { // 同じ配達員を選び直しただけなら、知らせない
+		getNotifier().notify(t, notice{to: toCourier(courierID), kind: "assigned", orderID: order.i("id"), eventID: &eventID, at: now})
+	}
 }
 
 // assignOrder は ready → assigned（assigned なら付け替え）。自店の勤務中の配達員だけ。
