@@ -92,7 +92,13 @@ mv backups/shoporder.dump.new backups/shoporder.dump
 docker compose run --rm --build migrate     # --build: マイグレーションを足したあとは、イメージを作り直す
 ```
 
-API と worker は、台帳を書き換えられない DB ロール `shop_order_app` で動く（[data-model.md](data-model.md)「DB のロール」）。**0012 を適用していない DB には接続できず、起動しない。** コードを新しくしたら、`up --build` の前に、上の `migrate` を流す。
+API と worker は、台帳を書き換えられない DB ロール `shop_order_app` で動く（[data-model.md](data-model.md)「DB のロール」）。**0012 を適用していない DB には接続できず、起動しない。** コードを新しくしたら、`up --build` の前に、上の `migrate` を流す。0016 を適用していない DB では、起動はするが、お知らせの表（`notifications`）が無いので、注文の状態を変える操作（受付・取消しなど）が失敗する。
+
+**0017 を適用したあとは、`api analytics-build` を 1 回流す。** 流すまで、個別の顧客の画面に、注文の履歴が出ない。仮名 ID の鍵（`ANALYTICS_PSEUDONYM_KEY`）は、前の集計と同じものを渡す（違うと、何も変えずに止まる）。`seed --reset --history` で入れたダミーの鍵は、`backend/settings.go` の `devPseudonymKey`（秘密ではない）。新しく `seed --reset --history` を流すときは、集計も作るので要らない。
+
+```bash
+docker compose run --rm -e ANALYTICS_PSEUDONYM_KEY="$ANALYTICS_PSEUDONYM_KEY" migrate analytics-build
+```
 
 `docker compose run --rm migrate migrate --status` と `--dry-run` は、DB を変えずに状態を見る。`backups/` は Git の管理外。
 

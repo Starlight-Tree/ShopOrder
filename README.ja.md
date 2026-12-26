@@ -55,6 +55,7 @@ docker compose up -d --build
 ```
 
 - 画面: <http://localhost:3400>、API の死活確認: <http://localhost:8400/health>（JobNavi・DocuNavi と同時に動かせるポート）
+- 既にある DB では、`docker compose up -d --build` の前に `migrate` を流します。バックアップと、マイグレーションのあとに 1 回だけ流す処理は [docs/development.md](docs/development.md) にあります。
 - 止める: `docker compose down`。DB ごと消すなら `-v` を付けます。
 - デモのアカウント（ローカル専用。すべてダミー）: 店のスタッフ `staff-residential-main@oasis-cafe.example` は <http://localhost:3400/staff/login>、店長 `manager@oasis-cafe.example` は <http://localhost:3400/manager/login>。既定のパスワードは `oasis-demo-pass`。お客様は、開発ではログイン不要です。
 - 店長の画面に過去の売上を出すには、ダミーの履歴を入れます。デモのデータは入れ直しになります（[docs/development.md](docs/development.md)）。

@@ -8,7 +8,7 @@
 
 ```
 ブラウザ ─ Next.js 16（画面 3400。Server Component から API を呼ぶ）
-              │  └ まだ無い: /api/chat（Route Handler。SSE を中継。Cookie → 短命 JWT）
+              │  └ /api/chat・/api/notifications（Route Handler。チャットの SSE の中継と、顧客のお知らせの取り直し）
               │  └ まだ無い: Better Auth（P6。顧客の Google ログイン。Next.js の中で動く）
               ▼
            Go の API（8400）──┬─ Postgres 17（db。ホストへは出さない）
@@ -16,14 +16,14 @@
              （API と同じイメージ。予約の期限切れ・掃除・夜間の在庫の照合・模擬の配達進行〔既定は off〕）
 ```
 
-- **API はサーバー側から呼ぶ**（JobNavi と同じ）。ブラウザは API を直接呼ばず、CORS に頼らない。チャットのストリームだけ、Route Handler（`POST /api/chat`）が中継する。
+- **API はサーバー側から呼ぶ**（JobNavi と同じ）。ブラウザは API を直接呼ばず、CORS に頼らない。チャットのストリーム（`POST /api/chat`）と、顧客のお知らせの取り直し（`GET /api/notifications`）は、Route Handler が中継する。
 - **ロールは 2 系統。** 顧客は Better Auth（Google）→ 15 分の JWT → API が JWKS で検証（P6。まだ無い）。店のスタッフ（staff・courier・manager）は、API が発行する不透明トークン（`token_hash` だけ保存）を HttpOnly Cookie で持つ。アカウント・セッション・Cookie が別（JobNavi の求職者 / 園と同じ）。開発の既定は `AUTH_MODE=dev`（固定のダミー利用者で入る。本番相当の設定では起動を拒否）。
 - **権限は API の 1 か所の関門で決める。** 利用者・店・ロールはセッションから取り、リクエストの値を信用しない。他人の注文・他店のデータは SQL の `WHERE` に所有者・店の条件を入れ、取得前に絞る（他は 404）。
-- **差し替え口（設定で選ぶ。既定は模擬）:** JobNavi の `Storage` と同じ型。許さない値は設定の誤りとして失敗させ、別の実装へ黙って落とさない（配達と LLM は起動時に検査する）。
+- **差し替え口（設定で選ぶ。既定は模擬）:** JobNavi の `Storage` と同じ型。許さない値は設定の誤りとして失敗させ、別の実装へ黙って落とさない（配達・LLM・通知は起動時に検査する）。
   - **決済（`PaymentProvider`）:** 模擬だけ。Go の interface（`backend/payment.go`）。実決済はまだ無い（P6）。
   - **配達（`DeliveryProvider`）:** 模擬（`mock`）と自前（`inhouse`）。interface は無く、設定の値で分ける。外部の事業者はまだ無い。
   - **LLM（`ChatModel`）:** 模擬だけ。Go の interface（`backend/chat_model.go`）。Gemini はまだ無く、選ぶと起動時にエラーになる（P6）。
-  - **通知（`Notifier`）:** まだ実装が無い（設定の値だけがある）。アプリ内の通知欄は P5、Web Push・メールは P6。
+  - **通知（`Notifier`）:** アプリ内のお知らせだけ（`backend/notifications.go`）。Web Push・メールは P6。
 - **画面の更新:** MVP は短い間隔の再取得（ポーリング）。調理ボード・追跡画面で足りなくなったら、Postgres の `LISTEN/NOTIFY` と SSE にする（ADR で決める）。
 - **画像:** メニュー写真は、Git に置く生成済みの画像。`frontend/src/lib/shop/menu-images.ts` に code を足した品だけ出る（無い品は写真なし）。生成は課金されるので承認制。手順は [development.md](development.md)「メニューの写真」。
 

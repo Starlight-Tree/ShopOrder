@@ -104,6 +104,7 @@
 | `customer_pseudonyms` | 顧客 | user_id ↔ 仮名 ID | （作成だけが使う。API は読まない） |
 | `customer_rfm` | 仮名 ID | orders・spend_lumi・recency_days・r/f/m_score・segment | 区分・再購入率・利用額の目安 |
 | `customer_monthly` | 仮名 ID × 月 | orders・spend_lumi | コホート |
+| `customer_orders` | 仮名 ID × 営業日 × その日の何件目か | store・fulfillment・total_lumi・items | 個別の顧客（直近 90 日。注文番号と時刻は持たない） |
 | `build_state` | キー | 鍵の指紋（鍵そのものではない） | 鍵の変更の検出 |
 
 読み取りのビュー: `analytics.order_facts`（注文の事実。個人を含まない）・`analytics.sales_lines`（completed の明細）・`analytics.stock_position`（今の残高）。集計の作成と当日の読み取りが、同じ定義を使う。
@@ -111,4 +112,4 @@
 ## まだ無い指標
 
 - 原価率（差異ロスつき）: 原価の列が無い。
-- 共起によるおすすめ・個別の顧客へ降りる画面（権限と操作履歴つき）: P5。
+- 共起によるおすすめ。

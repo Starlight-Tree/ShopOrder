@@ -106,7 +106,7 @@
 - 追加のエラー `code`: `unauthorized`(401) / `forbidden`(403) / `store_not_found`・`variant_not_found`・`proposal_not_found`(404) / `too_many_lines`・`invalid_delta`・`reason_required`・`store_required`・`invalid_status`(422) / `idempotency_in_progress`・`insufficient_stock`(409) / `internal_error`(500)。本文はいつも固定の文。
 - 受付の状態は `placed` `paid` `accepted` `preparing` `ready` `completed` `cancelled` の 7 つ。宅配の注文では、これに宅配の状態が増える（下の「宅配（P2）」）。
 
-**まだの点**: 顧客の本物のログイン（P6。いまは `X-Dev-User` だけ）、通知。宅配（P2）・チャット（P3）・分析（P4）の API は実装済み（下の各節。2026-12-25 にコードを読んで確認）。冪等キーは、作られて 7 日たったものを worker が消す（`IDEMPOTENCY_SWEEP=on` のときだけ。既定は off で、消さない。[order-flow.md](order-flow.md)「冪等キーの掃除」。保持は 24 時間以上の下限を満たす）。
+**まだの点**: 顧客の本物のログイン（P6。いまは `X-Dev-User` だけ）。宅配（P2）・チャット（P3）・分析（P4）・お知らせと連絡（P5）の API は、下の各節。冪等キーは、作られて 7 日たったものを worker が消す（`IDEMPOTENCY_SWEEP=on` のときだけ。既定は off で、消さない。[order-flow.md](order-flow.md)「冪等キーの掃除」。保持は 24 時間以上の下限を満たす）。
 
 ## 宅配（P2）
 
@@ -397,9 +397,85 @@
 - **人数のセルは 5 人未満が `null`**（`suppressed: true`。引き算で戻せるときは、5 人以上のセルも `null`。[metrics.md](metrics.md)「最小の集計単位」）。`segments` に隠したセルがあれば `total_customers` も `null`。
 - 仮名 ID・氏名・メールは含まない。
 
+### 個別の顧客（全店の店長だけ）
+
+仮名 ID だけで見る。区分を選び、見る理由を選んで一覧を開き、1 人を開く。だれが・いつ・どの顧客を・どの理由で見たかを、追記だけの表に残す（[analytics.md](analytics.md)「顧客データの作法」）。店つきの店長・スタッフ・配達員は 403。
+
+| API | 内容 |
+|---|---|
+| `POST /api/analytics/customer-views` `{segment, reason}` | 一覧を開く。201 で `CustomerView`。操作履歴に 1 行足す。人数を隠している区分と、0 人の区分は 409 `segment_hidden`（履歴は足さない） |
+| `GET /api/analytics/customer-views/{view_id}?offset=` | 一覧の読み直しと、次の 10 人。履歴は増えない。自分が開いたものだけ（ほかは 404）。60 分を過ぎたら 409 `view_expired` |
+| `GET /api/analytics/customer-views/{view_id}/customers/{id}` | 1 人。**開くたびに操作履歴に 1 行足す。** その区分に入っていない ID は 404 |
+| `GET /api/analytics/customer-view-log?before=` | 操作履歴。新しい順に 50 件。`{items: [{id, at, staff, kind, segment, label, customer_id, reason}], next_before}` |
+
+```json
+CustomerView: { "id": "<uuid>", "segment": "at_risk", "label": "離れかけ", "reason": "suggestion", "customers": 23, "offset": 0, "limit": 10,
+  "items": [{"id": "<仮名 ID>", "last_order_date": "2026-12-11", "orders": 21, "spend_lumi": 15240, "favorite_store": "発着場中央店"}] }
+1 人: { "id": "…", "view_id": "…", "segment": "at_risk", "label": "離れかけ", "reason": "suggestion", "as_of": "2026-12-26",
+  "last_order_date": "2026-12-09", "recency_days": 17, "orders": 11, "spend_lumi": 9060, "favorite_item": {"name": "カフェラテ", "qty": 10},
+  "history": [{"date": "2026-12-09", "store": "居住区本店", "fulfillment": "pickup", "total_lumi": 950, "items": [{"name": "カフェラテ", "size": "M", "temperature": "hot", "qty": 1}]}],
+  "views": [{"at": "...", "staff": "店長（全店）", "reason": "suggestion"}] }
+```
+
+- `reason` は `inquiry`（注文・配達の問い合わせ）/ `suggestion`（商品の提案）/ `improvement`（店の改善）。
+- 期間は、RFM と同じ直近 90 日。注文番号・時刻・氏名・メール・住所は返さない。
+- 0017 を適用したあと、集計を 1 回流すまでは、`history` は空、`favorite_store` と `favorite_item` は `null`（[development.md](development.md)「マイグレーション」）。
+
 ### 状態（2026-11-21 に実装。その後の変更に合わせて更新）
 
 バックエンド・画面とも実装した。集計は受け取り方法で絞らないので、完了した宅配（P2）の注文も、送料込みで売上に入る（[metrics.md](metrics.md)）。宅配の分析（`/api/analytics/delivery`）は、2026-12-26 に足した。集計の作成は `api analytics-build`（[metrics.md](metrics.md)）。ダミーの履歴は `DEMO_DATA=allow api seed --reset --history`（宅配も入れるときは `--delivery` を足す）。**この節のエンドポイントは、API の約束としては新設**（P1 の契約を変えていない）。
+
+## お知らせと連絡（P5）
+
+顧客・店・配達員が、同じ形の API を持つ。連絡を見られるのは、顧客は自分の注文、店はその店の注文、配達員は**いま担当中**（`assigned` / `picked_up` / `delivering`）の注文だけ。ほかは 404（担当を外れた配達員・届け終わった配達員も）。お知らせは、担当を外れたあとも、自分宛てのものが一覧に残る。
+
+### お知らせ
+
+| 誰 | 一覧 | 既読 |
+|---|---|---|
+| 顧客 | `GET /api/notifications` | `POST /api/notifications/read` |
+| 店 | `GET /api/staff/notifications?store_id=` | `POST /api/staff/notifications/read?store_id=` |
+| 配達員 | `GET /api/courier/notifications` | `POST /api/courier/notifications/read` |
+
+```json
+{ "unread": 3,
+  "items": [{"id": 91, "kind": "message_courier", "at": "...", "read": false,
+             "order": {"public_id": "K7M2Q9XD", "pickup_no": 14, "fulfillment": "delivery"}}],
+  "unread_messages": [{"public_id": "K7M2Q9XD", "count": 1}] }
+```
+
+- `items` は新しい順に 30 件まで。`unread` は、30 件より前も含む全部の未読。`unread_messages` は、連絡（`message_*`）の未読がある注文だけ。
+- 既読の本文は `{"up_to_id": 91, "public_id": "K7M2Q9XD"}`。自分宛てで `id` が `up_to_id` 以下の未読を既読にして、`{"unread": 残り}` を返す。`public_id` があれば、その注文の分だけ。他人のお知らせは変わらない。
+- 店の未読は、店で 1 つ（だれかが読めば既読）。店の決まっていない店長は `store_id` が要る（無ければ 422 `store_required`）。
+- 文は画面が持つ（API が返すのは種類 `kind` だけ）。種類と、いつ・だれに作るかは [order-flow.md](order-flow.md)「通知」。
+
+### 連絡
+
+| 誰 | 読む・送る |
+|---|---|
+| 顧客 | `GET` / `POST /api/orders/{public_id}/messages` |
+| 店 | `GET` / `POST /api/staff/orders/{public_id}/messages` |
+| 配達員 | `GET` / `POST /api/courier/deliveries/{public_id}/messages` |
+
+```json
+{ "items": [
+    {"type": "event", "status": "accepted", "at": "..."},
+    {"type": "message", "id": 5, "from": "customer", "mine": true, "name": null, "body": "…", "at": "..."},
+    {"type": "message", "id": 6, "from": "courier", "mine": false, "name": "ナディア", "body": "…", "at": "..."}],
+  "can_send": true, "blocked": null, "visible_until": null, "max_length": 200 }
+```
+
+- `items` は、状態と連絡を時刻の順に 1 本で並べる。`from` は `customer` / `store` / `courier`。`name` は、店なら店の名前、配達員なら配達員の名前、顧客は `null`（店と配達員に、顧客の氏名を出さない）。店の、どの人が書いたかは返さない。
+- `blocked` は `unpaid`（支払い前）/ `closed`（完了・取消し）/ `null`。`visible_until` は、終わった注文だけに付く（終わった時刻 + 保存期間）。
+- 送る本文は `{"client_id": "<uuid>", "body": "…"}`。201 で、その 1 件を返す。同じ `client_id` のやり直しは 200 で同じ 1 件。
+- 本文は、前後の空白を除いて 1〜200 文字。改行は使える。1 つの注文に、同じ側から 1 分に 10 件まで。
+- 追加のエラー `code`: `thread_closed`(409。支払い前と、終わった注文) / `too_many_messages`(429)。
+
+**AI の要約と返信案（店だけ）:** `POST /api/staff/orders/{public_id}/messages/assist` → `{"summary": ["…"], "draft": "…" | null, "model": "mock"}`。保存も送信もしない。送るのは人（[chat.md](chat.md)「連絡スレッド」）。
+
+**保存期間:** `CONTACT_RETENTION_DAYS`（既定 30。1〜365。不正なら起動失敗）。連絡だけに効く。連絡は、注文が終わってこの日数で、注文ごと全部消す（終わっていない注文は、最後の連絡から数える）。期限を過ぎた連絡は、消える前でも返さない。連絡を消すと、その連絡のお知らせも消える。
+
+お知らせは、この設定に関係なく、作ってから 30 日で消す（固定。`backend/sweep.go` の `noticeKeep`）。消すのは worker の掃除で、それまでは 30 日を過ぎても一覧に出る。
 
 ## チャット（P3）
 

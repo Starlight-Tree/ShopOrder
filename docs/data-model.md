@@ -65,6 +65,7 @@
 |---|---|---|
 | `staff_accounts` | id, store_id null, role（staff / courier / manager）, name, email, password_hash（argon2） | manager は store_id が null なら全店 |
 | `staff_sessions` | token_hash, staff_id, expires_at | 平文のトークンは保存しない |
+| `customer_view_log` | id, view_id, staff_id, kind（list / customer）, segment, pseudonym_id null, reason, at | 個別の顧客を見た記録。**追記のみ**（トリガーと権限で拒否） |
 
 ## チャット
 
@@ -73,15 +74,16 @@
 | `chat_threads` | id, user_id, store_id null, created_at | 他人のスレッドは 404 |
 | `chat_messages` | id, thread_id, role, content 🔒, created_at | 保存期間と削除の対象 |
 | `chat_tool_calls` | id, thread_id, name, args jsonb, result_summary, cart_version_before / after, at | 監査。ツールの呼び出しと、カートの差分を記録 |
-| `order_messages` | id, order_id, sender_type, body 🔒, at | 注文ごとの連絡スレッド（後で）。表は最初から入れる |
+| `order_messages` | id, order_id, sender_type（customer / store / courier）, sender_staff_id null, body 🔒, client_id, created_at | 注文ごとの連絡。`UNIQUE (order_id, sender_type, client_id)` で、同じ送信のやり直しを 1 件にする。200 文字まで。保存期間のあとに消す |
+| `notifications` | id, customer_id / store_id / courier_id（どれか 1 つ）, order_id, kind, event_id / message_id（どちらか 1 つ）, created_at, read_at null | アプリ内のお知らせ。同じ出来事で、同じ相手に 1 件だけ（一意索引） |
 
 ## 分析（読み取り専用）
 
-`analytics` スキーマに、日次集計表（`daily_store_item_sales`・`daily_store_hourly`・`daily_stock_levels`・`daily_delivery_stats`・`customer_rfm`）と、仮名 ID の対応を置く。詳細は [analytics.md](analytics.md)。
+`analytics` スキーマに、日次集計表（`daily_store_item_sales`・`daily_store_hourly`・`daily_stock_levels`・`daily_delivery_stats`・`customer_rfm`・`customer_orders`）と、仮名 ID の対応を置く。詳細は [analytics.md](analytics.md)。
 
 ## DB のロール
 
-台帳（`stock_movements`・`order_events`・`loyalty_ledger`）を、アプリの不具合や SQL の混入から守るため、アプリは表の所有者ではないロールで動く（マイグレーション 0012）。
+台帳（`stock_movements`・`order_events`・`loyalty_ledger`・`customer_view_log`）を、アプリの不具合や SQL の混入から守るため、アプリは表の所有者ではないロールで動く（マイグレーション 0012）。
 
 | ロール | 使うもの | できること |
 |---|---|---|
@@ -113,15 +115,17 @@
 | 0006（分析。`analytics` スキーマ） | `daily_store_summary` `daily_store_item_sales` `daily_store_hourly` `daily_stock_levels` `daily_stock_waste` `customer_pseudonyms` `customer_rfm` `customer_monthly` `build_state` |
 | 0007（チャット） | `chat_threads` `chat_messages` `chat_tool_calls` `chat_usage` |
 | 0013（宅配の分析。`analytics` スキーマ） | `daily_delivery_stats` `daily_delivery_slots` |
+| 0015・0016（連絡・お知らせ） | `order_messages` `notifications` |
+| 0017（個別の顧客） | `customer_view_log`、`analytics.customer_orders` |
 
-**未実装:** `option_groups`・`options`・`allergens`・`store_menu`・`stock_lots`・`order_messages`（設計の「最初から入れる」はしていない。連絡スレッドは P5）。
+**未実装:** `option_groups`・`options`・`allergens`・`store_menu`・`stock_lots`（設計の「最初から入れる」はしていない）。
 
 設計から変えた点（理由つき）:
 
 - **`menu_items`:** `is_seasonal`・`available_from / until` は持たない。季節の期間は `season_from`・`season_to`（`MM-DD`。毎年）、1 日の販売時間帯は `sold_from`・`sold_until`。アレルゲンは `allergens`（`text[]`）の列に、並び順は `sort` に持つ。
 - **ロットは持たない（未実装）。** `stock_lots` も、`stock_balances` / `stock_movements` の `lot_id` 列も作っていない（今回の範囲外。FEFO・賞味期限・ロット別の原価は、入れるときに新しいマイグレーションで足す）。`stock_balances` の PK は `(store_id, item_id)`。`stock_items.shelf_life_days` も無い。
 - **`stock_movements`:** 符号つきの数量（reserve +n / release −n / consume −n〔on_hand と reserved の両方から引く〕/ receive +n / waste −n / adjust ±n）。`kind` ごとの符号を `CHECK` で守る。`on_hand = Σ(receive, consume, waste, adjust)`、`reserved = Σ(reserve, release, consume)`。`ref_id` は `text`（注文は `public_id`）、`actor` は `customer:<id>` / `staff:<id>` / `system` / `seed`。
-- **追記のみのトリガー**（`stock_movements`・`order_events`）は、UPDATE を常に拒否し、DELETE はセッション設定 `shop_order.allow_ledger_reset = 'on'` のときだけ通す（`api seed --reset` 用。トランザクションの中だけ有効）。関数は `shop_order_forbid_ledger_change`（0002 では `oasis_` の名前で作り、0008 で本体と名前を替えた。適用済みの 0002・0004 は書き換えていない）。**TRUNCATE のトリガーは作っていない**（マイグレーション実行器が `TRUNCATE` の語を含む SQL を拒否するため）。
+- **追記のみのトリガー**（`stock_movements`・`order_events`・`customer_view_log`）は、UPDATE を常に拒否し、DELETE はセッション設定 `shop_order.allow_ledger_reset = 'on'` のときだけ通す（`api seed --reset` 用。トランザクションの中だけ有効）。関数は `shop_order_forbid_ledger_change`（0002 では `oasis_` の名前で作り、0008 で本体と名前を替えた。適用済みの 0002・0004 は書き換えていない）。**TRUNCATE のトリガーは作っていない**（マイグレーション実行器が `TRUNCATE` の語を含む SQL を拒否するため）。
 - **`orders`:** `pickup_no` は全注文で NOT NULL（宅配も同じ採番を使う想定）。`status` の CHECK は、宅配の状態も含めた全 12 状態（店頭の注文は 7 状態、宅配の注文は宅配の状態も通る）。`paid_at` `accepted_at` `ready_at` `completed_at` `cancelled_at` `cancel_reason` を持つ。確保の期限は `orders` ではなく `stock_reservations.expires_at`。
 - **`order_items`:** 品名の写しは `name`（`name_snapshot` ではない）。`size`・`temperature` の写しも持つ。`options jsonb` は持たない（オプションは未実装）。
 - **`payments`:** `idempotency_key` 列は持たない（冪等は注文の確定のキーだけ。決済・状態変更の冪等キーは、本物の決済を入れるとき〔P6〕に足す）。
