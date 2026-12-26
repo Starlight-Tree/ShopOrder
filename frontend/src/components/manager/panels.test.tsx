@@ -1,8 +1,9 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { customers, hourly, overview, products, sales, stock } from '../../lib/manager/test-fixtures';
+import { customers, delivery, hourly, overview, products, sales, stock } from '../../lib/manager/test-fixtures';
 import { ChartCard } from './ChartCard';
 import { CustomersPanel } from './CustomersPanel';
+import { DeliveryPanel } from './DeliveryPanel';
 import { HourlyHeatmap } from './HourlyHeatmap';
 import { ProductsPanel } from './ProductsPanel';
 import { SalesPanel } from './SalesPanel';
@@ -159,6 +160,66 @@ describe('StockPanel（在庫）', () => {
     render(<StockPanel stock={stock({ scope: { all_stores: true, store_id: null, store_name: null } })} />);
     fireEvent.click(screen.getAllByRole('button', { name: '表で見る' })[0]!);
     expect(screen.getByRole('columnheader', { name: '発注点割れの店' })).toBeInTheDocument();
+  });
+});
+
+describe('DeliveryPanel（宅配）', () => {
+  const table = (title: string) => {
+    const c = screen.getByRole('heading', { name: title }).closest('section')!;
+    fireEvent.click(within(c).getByRole('button', { name: '表で見る' }));
+    return within(c).getAllByRole('row').slice(1);
+  };
+  it('タイル: 件数と売上（送料）・比率・所要時間・不在率', () => {
+    render(<DeliveryPanel stats={delivery()} />);
+    const tiles = within(screen.getByRole('region', { name: '宅配の要点' })).getAllByRole('listitem');
+    expect(tiles.map((t) => t.textContent)).toEqual([
+      '宅配の件数30 件売上 48,000 ルミ（送料 6,000 ルミ）',
+      '宅配の比率15.0%注文 200 件のうち。宅配をしない店も含む',
+      '受付から到着まで80 分半分がこの時間まで。9 割は 183 分まで',
+      '不在率6.3%届けに行った 32 回のうち 2 回',
+    ]);
+  });
+  it('1 店のときは、「宅配をしない店も含む」を出さない', () => {
+    render(<DeliveryPanel stats={delivery({ scope: { all_stores: false, store_id: 1, store_name: '居住区本店' } })} />);
+    expect(screen.queryByText(/宅配をしない店も含む/)).toBeNull();
+  });
+  it('推移の表: 宅配 0 件・休業・一部未集計を、別の文字で出す', () => {
+    render(<DeliveryPanel stats={delivery()} />);
+    expect(table('店頭と宅配の推移（週ごと）').map((r) => r.textContent)).toEqual(['10/26 の週90 件0 件0.0%', '11/2 の週休業休業—', '11/9 の週一部未集計一部未集計—', '11/16 の週30 件10 件25.0%']);
+  });
+  it('所要時間の表: 件数が少なくて出せない週と、宅配が無い週を区別する', () => {
+    render(<DeliveryPanel stats={delivery()} />);
+    const rows = table('配達の所要時間（週ごと）');
+    expect(rows[0]!.textContent).toBe('10/26 の週——');
+    expect(rows[3]!.textContent).toBe('11/16 の週3 件（少なすぎて出しません）32 分 / 47 分');
+  });
+  it('所要時間のグラフ: 出せる点が 1 つも無いほうだけ、線の無い枠でなく、まとめ方を替える案内を出す', () => {
+    const { rerender } = render(<DeliveryPanel stats={delivery()} />);
+    const guide = '5 件以上届いた週が無いので、線を出しません。「月」で見てください。';
+    expect(screen.getAllByText(/線を出しません。「/).map((p) => [p.parentElement!.querySelector('h3')!.textContent, p.textContent])).toEqual([['受付から到着まで（分）', guide]]);
+    rerender(<DeliveryPanel stats={delivery({ grain: 'day' })} />);
+    expect(screen.getByText('5 件以上届いた日が無いので、線を出しません。「週」か「月」で見てください。')).toBeInTheDocument();
+    rerender(<DeliveryPanel stats={delivery({ grain: 'month' })} />);
+    expect(screen.getByText('5 件以上届いた月が無いので、線を出しません。')).toBeInTheDocument();
+    expect(screen.getByText('半分が届くまで（p50）')).toBeInTheDocument();
+    rerender(<DeliveryPanel stats={delivery({ points: delivery().points.slice(0, 3) })} />);
+    expect(screen.queryByText('半分が届くまで（p50）')).toBeNull(); // 線が 1 本も無ければ、凡例も出さない
+  });
+  it('区画: 届けに行っていない区画の不在率は「—」', () => {
+    render(<DeliveryPanel stats={delivery()} />);
+    const zone = (name: string) => screen.getByRole('rowheader', { name }).closest('tr')!.textContent;
+    expect(zone('居住区')).toBe('居住区30 件48,000 ルミ80 分 / 183 分33 分 / 48 分6.3%（2 / 32 回）');
+    expect(zone('遺跡')).toBe('遺跡0 件0 ルミ———');
+  });
+  it('時間枠: 件数が主で、割合は文と表に出す', () => {
+    render(<DeliveryPanel stats={delivery()} />);
+    expect(screen.getByText(/合計は 20 件で、受けられる 3,000 件の 0\.7%です/)).toBeInTheDocument();
+    expect(table('時間枠ごとの予約').map((r) => r.textContent)).toEqual(['10 時台20 件2,400 件0.8%', '21 時台0 件600 件0.0%']);
+  });
+  it('宅配をしていない店: 数字の代わりに、宅配をしている店を案内する', () => {
+    render(<DeliveryPanel stats={delivery({ delivers: false, zones: [], slots: [] })} />);
+    expect(screen.getByRole('status')).toHaveTextContent('この店は宅配をしていません。宅配をしているのは、居住区本店・発着場中央店の 2 店です。');
+    expect(screen.queryByRole('listitem')).toBeNull();
   });
 });
 

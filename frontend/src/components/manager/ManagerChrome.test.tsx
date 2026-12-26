@@ -33,6 +33,7 @@ describe('ManagerHeader', () => {
       ['商品', '/manager/products'],
       ['時間帯', '/manager/hours'],
       ['在庫', '/manager/stock'],
+      ['宅配', '/manager/delivery'],
       ['顧客', '/manager/customers'],
     ]);
     expect(screen.getByText('全店')).toBeInTheDocument();

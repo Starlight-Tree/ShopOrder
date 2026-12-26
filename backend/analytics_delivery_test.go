@@ -202,7 +202,7 @@ func TestDeliveryAnalyticsMatchTheNumbersCountedByHand(t *testing.T) {
 		}
 	}
 	var none analyticsDeliveryOut
-	if s.getJSON(path("rock-school"), manager, &none); none.Delivers || len(none.Zones) != 0 || none.Total.DeliveryOrders != 0 || none.Total.AbsenceRatePct != nil {
+	if s.getJSON(path("rock-school"), manager, &none); none.Delivers || len(none.Zones) != 0 || none.Total.DeliveryOrders != 0 || none.Total.AbsenceRatePct != nil || len(none.DeliveringStores) == 0 {
 		t.Errorf("宅配をしない店: %+v", none)
 	}
 }

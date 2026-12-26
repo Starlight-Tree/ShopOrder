@@ -11,6 +11,11 @@ describe('検索条件の読み取り', () => {
     expect(parseGrain(undefined)).toBe('day');
     expect(parseGrain(['week', 'month'])).toBe('week');
   });
+  it('grain の既定を渡すと、読めないときだけ、それになる（宅配は週）', () => {
+    expect(parseGrain(undefined, 'week')).toBe('week');
+    expect(parseGrain('year', 'week')).toBe('week');
+    expect(parseGrain('day', 'week')).toBe('day');
+  });
   it('count は、その単位で許す選択肢だけ。それ以外は既定', () => {
     expect(parseCount('56', 'day')).toBe(56);
     expect(parseCount('13', 'day')).toBe(28);

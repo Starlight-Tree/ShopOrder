@@ -100,6 +100,50 @@ export type Stock = {
   waste: WasteItem[];
 };
 
+/** 所要時間（分）。件数が min_sample 未満なら、p50・p90 は null */
+export type Duration = { count: number; p50_minutes: number | null; p90_minutes: number | null };
+export type DeliveryPoint = { start: string; state: DayState; pickup_orders: number | null; delivery_orders: number | null; order_to_door: Duration; ride: Duration };
+export type DeliveryZoneStats = {
+  zone_id: number;
+  name: string;
+  delivery_orders: number;
+  delivery_sales_lumi: number;
+  attempts: number;
+  absent: number;
+  failed_other: number;
+  absence_rate_pct: number | null;
+  order_to_door: Duration;
+  ride: Duration;
+};
+export type DeliverySlotStats = { hour: number; capacity: number; booked: number; fill_pct: number };
+export type DeliveryStats = {
+  scope: Scope;
+  grain: Grain;
+  from: string;
+  to: string;
+  /** この範囲に、宅配をしている店があるか */
+  delivers: boolean;
+  delivering_stores: { id: number; name: string }[];
+  min_sample: number;
+  total: {
+    orders: number;
+    pickup_orders: number;
+    delivery_orders: number;
+    delivery_share_pct: number | null;
+    delivery_sales_lumi: number;
+    delivery_fee_lumi: number;
+    attempts: number;
+    absent: number;
+    failed_other: number;
+    absence_rate_pct: number | null;
+    order_to_door: Duration;
+    ride: Duration;
+  };
+  points: DeliveryPoint[];
+  zones: DeliveryZoneStats[];
+  slots: DeliverySlotStats[];
+};
+
 export type SegmentKey = 'loyal' | 'regular' | 'light' | 'at_risk' | 'dormant';
 export type SegmentCell = { segment: SegmentKey; label: string; customers: number | null; suppressed: boolean };
 export type GridCell = { r: number; f: number; customers: number | null; suppressed: boolean };

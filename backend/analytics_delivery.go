@@ -56,16 +56,17 @@ type analyticsDeliverySlotOut struct {
 }
 
 type analyticsDeliveryOut struct {
-	Scope     scopeOut                    `json:"scope"`
-	Grain     string                      `json:"grain"`
-	From      string                      `json:"from"`
-	To        string                      `json:"to"`
-	Delivers  bool                        `json:"delivers"` // この範囲に、宅配をしている店があるか
-	MinSample int                         `json:"min_sample"`
-	Total     analyticsDeliveryTotalOut   `json:"total"`
-	Points    []analyticsDeliveryPointOut `json:"points"`
-	Zones     []analyticsDeliveryZoneOut  `json:"zones"`
-	Slots     []analyticsDeliverySlotOut  `json:"slots"`
+	Scope            scopeOut                    `json:"scope"`
+	Grain            string                      `json:"grain"`
+	From             string                      `json:"from"`
+	To               string                      `json:"to"`
+	Delivers         bool                        `json:"delivers"` // この範囲に、宅配をしている店があるか
+	DeliveringStores []storeRef                  `json:"delivering_stores"`
+	MinSample        int                         `json:"min_sample"`
+	Total            analyticsDeliveryTotalOut   `json:"total"`
+	Points           []analyticsDeliveryPointOut `json:"points"`
+	Zones            []analyticsDeliveryZoneOut  `json:"zones"`
+	Slots            []analyticsDeliverySlotOut  `json:"slots"`
 }
 
 // deliveryAgg は daily_delivery_stats の行の合計（期間・点・区画ごと）。
@@ -111,7 +112,7 @@ func durationOf(seconds []int) durationOut {
 func analyticsDelivery(t *tx, storeID *int, today dateOnly, grain string, count int) analyticsDeliveryOut {
 	start, end := lastCompleteRange(grain, count, today)
 	from, to, scope := start.String(), end.String(), optInt(storeID)
-	out := analyticsDeliveryOut{Grain: grain, From: from, To: to, MinSample: deliveryMinSample,
+	out := analyticsDeliveryOut{Grain: grain, From: from, To: to, MinSample: deliveryMinSample, DeliveringStores: []storeRef{},
 		Points: []analyticsDeliveryPointOut{}, Zones: []analyticsDeliveryZoneOut{}, Slots: []analyticsDeliverySlotOut{}}
 
 	// 区画は、この範囲の店が届ける先を全部出す（0 件でも）。前は届けていて、今はやめた区画も、集計があれば足す
@@ -131,6 +132,10 @@ func analyticsDelivery(t *tx, storeID *int, today dateOnly, grain string, count 
 		addZone(r.i("id"), r.s("name"))
 	}
 	out.Delivers = len(zones) > 0
+	// 宅配をしている店の全部（範囲に関係なく）。していない店を選んだときの案内に使う
+	for _, r := range t.all("SELECT id, name FROM stores WHERE id IN (SELECT store_id FROM store_zones) ORDER BY id") {
+		out.DeliveringStores = append(out.DeliveringStores, storeRef{ID: r.i("id"), Name: r.s("name")})
+	}
 
 	// 注文の全体（店頭を含む）と、休業・未集計の区別は、売上の推移と同じ。未集計の店がある日は、どちらの合計にも入れない
 	days := periodOf(t, storeID, start, end)

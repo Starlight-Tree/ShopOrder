@@ -2,7 +2,7 @@
 // 失敗は例外にせず、画面が分けて扱える形（認証切れ・権限なし・その他）で返す。トークンはクライアントへ渡さない。
 import { apiRequest } from '../server-api';
 import { toLoaded, type Loaded, type StaffApi } from '../staff/loaders';
-import type { Customers, Grain, Hourly, Overview, Products, SalesSeries, Stock } from './types';
+import type { Customers, DeliveryStats, Grain, Hourly, Overview, Products, SalesSeries, Stock } from './types';
 
 export type { Loaded };
 
@@ -29,6 +29,9 @@ export const loadHourly = async (token: string, o: StoreOpt & { days: number }, 
 
 export const loadStock = async (token: string, o: StoreOpt, api: StaffApi = apiRequest): Promise<Loaded<Stock>> =>
   toLoaded(await api<Stock>(path('/api/analytics/stock', { store_id: o.storeId }), { staffToken: token }));
+
+export const loadDelivery = async (token: string, o: StoreOpt & { grain: Grain; count: number }, api: StaffApi = apiRequest): Promise<Loaded<DeliveryStats>> =>
+  toLoaded(await api<DeliveryStats>(path('/api/analytics/delivery', { grain: o.grain, count: o.count, store_id: o.storeId }), { staffToken: token }));
 
 export const loadCustomers = async (token: string, api: StaffApi = apiRequest): Promise<Loaded<Customers>> =>
   toLoaded(await api<Customers>('/api/analytics/customers', { staffToken: token }));

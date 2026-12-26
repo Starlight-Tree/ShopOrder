@@ -12,4 +12,6 @@ function ChartSkeleton() {
 }
 
 export const SalesLineChart = dynamic(() => import('./charts/SalesLineChart'), { ssr: false, loading: () => <ChartSkeleton /> });
+export const DeliveryMixChart = dynamic(() => import('./charts/DeliveryMixChart'), { ssr: false, loading: () => <ChartSkeleton /> });
+export const DurationLineChart = dynamic(() => import('./charts/DurationLineChart'), { ssr: false, loading: () => <ChartSkeleton /> });
 export const HorizontalBars = dynamic(() => import('./charts/HorizontalBars'), { ssr: false, loading: () => <ChartSkeleton /> });

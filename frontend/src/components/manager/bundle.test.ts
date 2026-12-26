@@ -26,6 +26,8 @@ describe('Recharts の読み込み', () => {
     const lazy = sources.find((s) => s.path === 'src/components/manager/LazyCharts.tsx')!;
     expect(lazy.text).toMatch(/dynamic\(\(\) => import\('\.\/charts\/SalesLineChart'\), \{ ssr: false/);
     expect(lazy.text).toMatch(/dynamic\(\(\) => import\('\.\/charts\/HorizontalBars'\), \{ ssr: false/);
+    expect(lazy.text).toMatch(/dynamic\(\(\) => import\('\.\/charts\/DeliveryMixChart'\), \{ ssr: false/);
+    expect(lazy.text).toMatch(/dynamic\(\(\) => import\('\.\/charts\/DurationLineChart'\), \{ ssr: false/);
     const staticImports = sources.filter((s) => /from\s+['"][^'"]*\/charts\/[^'"]+['"]/.test(s.text)).map((s) => s.path);
     expect(staticImports).toEqual([]); // 静的な import は無い
   });

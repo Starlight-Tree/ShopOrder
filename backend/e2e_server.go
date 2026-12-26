@@ -1,6 +1,6 @@
 package main
 
-// E2E（frontend/e2e/、Playwright）用の API サーバー。使い捨ての DB を作り直し、マイグレーションとダミーの履歴つき seed を入れて、待ち受ける。
+// E2E（frontend/e2e/、Playwright）用の API サーバー。使い捨ての DB を作り直し、マイグレーションと、宅配つきのダミーの履歴の seed を入れて、待ち受ける。
 //
 //	cd backend && TEST_DATABASE_URL=<使い捨ての Postgres の管理用 URL> go run . e2e-server
 //
@@ -68,7 +68,7 @@ func e2eServerMain() int {
 		return 1
 	}
 	dbPool = pool
-	if _, err := seedDemo(seedOptions{reset: true, history: true}); err != nil {
+	if _, err := seedDemo(seedOptions{reset: true, history: true, delivery: true}); err != nil {
 		fmt.Fprintln(os.Stderr, "seed に失敗しました")
 		return 1
 	}

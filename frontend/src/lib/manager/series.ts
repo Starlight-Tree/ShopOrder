@@ -4,6 +4,9 @@ import type {
   Comparison,
   Customers,
   DayState,
+  DeliveryPoint,
+  DeliverySlotStats,
+  Duration,
   GridCell,
   Grain,
   Hourly,
@@ -177,6 +180,57 @@ export function gapText(item: Pick<StockItem, 'gap_to_reorder' | 'unit'>): strin
   if (item.gap_to_reorder === null) return DASH;
   const n = Math.abs(item.gap_to_reorder).toLocaleString('ja-JP');
   return item.gap_to_reorder < 0 ? `${n} ${item.unit} 足りない` : `+${n} ${item.unit}`;
+}
+
+// ---- 宅配 ----
+
+/** 分。端数は四捨五入。null は「—」 */
+export function minutes(value: number | null): string {
+  return value === null ? DASH : `${Math.round(value).toLocaleString('ja-JP')} 分`;
+}
+
+/** 「半分 / 9 割」の注文が届くまでの時間。件数が少なくて出せないときは、0 件と区別する */
+export function durationText(d: Duration): string {
+  if (d.p50_minutes === null) return d.count > 0 ? `${count(d.count, ' 件')}（少なすぎて出しません）` : DASH;
+  return `${minutes(d.p50_minutes)} / ${minutes(d.p90_minutes)}`;
+}
+
+export type DeliveryRow = {
+  key: string;
+  label: string;
+  axis: string;
+  state: DayState;
+  pickup: number | null;
+  delivery: number | null;
+  share: number | null;
+  door: Duration;
+  ride: Duration;
+};
+
+export function toDeliveryRows(points: readonly DeliveryPoint[], grain: Grain): DeliveryRow[] {
+  return points.map((p) => {
+    const all = (p.pickup_orders ?? 0) + (p.delivery_orders ?? 0);
+    return {
+      key: p.start,
+      label: pointLabel(p.start, grain),
+      axis: axisLabel(p.start, grain),
+      state: p.state,
+      pickup: p.pickup_orders,
+      delivery: p.delivery_orders,
+      share: p.delivery_orders === null || all === 0 ? null : (p.delivery_orders / all) * 100,
+      door: p.order_to_door,
+      ride: p.ride,
+    };
+  });
+}
+
+/** 件数のセル: 0 件は「0 件」、休業・未集計は文字（0 と区別する） */
+export function ordersCell(value: number | null, state: DayState): string {
+  return value === null ? STATE_LABELS[state] || DASH : count(value, ' 件');
+}
+
+export function slotBars(slots: readonly DeliverySlotStats[]): { name: string; value: number; text: string }[] {
+  return slots.map((s) => ({ name: `${s.hour} 時台`, value: s.booked, text: count(s.booked, ' 件') }));
 }
 
 // ---- 顧客 ----

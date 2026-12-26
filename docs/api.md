@@ -364,7 +364,7 @@
 `GET /api/analytics/delivery?grain=day|week|month&count=&store_id=`
 
 ```json
-{ "scope": Scope, "grain": "week", "from": "2026-09-28", "to": "2026-12-20", "delivers": true, "min_sample": 5,
+{ "scope": Scope, "grain": "week", "from": "2026-09-28", "to": "2026-12-20", "delivers": true, "delivering_stores": [{"id": 1, "name": "居住区本店"}], "min_sample": 5,
   "total": {"orders": 1843, "pickup_orders": 1609, "delivery_orders": 234, "delivery_share_pct": 12.7 | null,
             "delivery_sales_lumi": 379820, "delivery_fee_lumi": 47800,
             "attempts": 257, "absent": 19, "failed_other": 4, "absence_rate_pct": 7.4 | null,
@@ -377,7 +377,7 @@
 
 - `Duration` は `{"count": 215, "p50_minutes": 80.4 | null, "p90_minutes": 183.1 | null}`。`count` が `min_sample` に満たなければ、`p50_minutes`・`p90_minutes` は null。`order_to_door` は受付から到着まで（当日の枠だけ）、`ride` は出発から到着まで（[metrics.md](metrics.md)「宅配」）。
 - `grain` の既定は `week`（1 日の宅配は数件なので）。`count` の既定と上限、`points[].state` は、売上の推移と同じ。`open` でない点は、件数が null。
-- `delivers` は、範囲の店が宅配をしているか（区画が 1 つでもあるか）。していない店を選ぶと `false` で、`zones` は空。
+- `delivers` は、範囲の店が宅配をしているか（区画が 1 つでもあるか）。していない店を選ぶと `false` で、`zones` は空。`delivering_stores` は、宅配をしている店の全部（範囲に関係なく。ID 順）。
 - `zones` は、範囲の店が届ける区画の全部（0 件でも出す）。`slots` は、枠のある時だけ。
 
 ### 顧客（全店の店長だけ）
@@ -399,7 +399,7 @@
 
 ### 状態（2026-11-21 に実装。その後の変更に合わせて更新）
 
-バックエンド・画面とも実装した。集計は受け取り方法で絞らないので、完了した宅配（P2）の注文も、送料込みで売上に入る（[metrics.md](metrics.md)）。宅配の分析（`/api/analytics/delivery`）は、バックエンドだけ（2026-12-26。画面は未着手）。集計の作成は `api analytics-build`（[metrics.md](metrics.md)）。ダミーの履歴は `DEMO_DATA=allow api seed --reset --history`（宅配も入れるときは `--delivery` を足す）。**この節のエンドポイントは、API の約束としては新設**（P1 の契約を変えていない）。
+バックエンド・画面とも実装した。集計は受け取り方法で絞らないので、完了した宅配（P2）の注文も、送料込みで売上に入る（[metrics.md](metrics.md)）。宅配の分析（`/api/analytics/delivery`）は、2026-12-26 に足した。集計の作成は `api analytics-build`（[metrics.md](metrics.md)）。ダミーの履歴は `DEMO_DATA=allow api seed --reset --history`（宅配も入れるときは `--delivery` を足す）。**この節のエンドポイントは、API の約束としては新設**（P1 の契約を変えていない）。
 
 ## チャット（P3）
 

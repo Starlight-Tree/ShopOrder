@@ -8,6 +8,7 @@ export const MANAGER_LINKS = [
   { href: '/manager/products', label: '商品', match: (p: string) => p.startsWith('/manager/products') },
   { href: '/manager/hours', label: '時間帯', match: (p: string) => p.startsWith('/manager/hours') },
   { href: '/manager/stock', label: '在庫', match: (p: string) => p.startsWith('/manager/stock') },
+  { href: '/manager/delivery', label: '宅配', match: (p: string) => p.startsWith('/manager/delivery') },
   { href: '/manager/customers', label: '顧客', match: (p: string) => p.startsWith('/manager/customers'), allStoreOnly: true },
 ] as const;
 

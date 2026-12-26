@@ -1,5 +1,5 @@
 // テスト用の部品（本番のコードからは import しない）
-import type { Customers, Hourly, Overview, Products, SalesSeries, Stock, StockItem } from './types';
+import type { Customers, DeliveryStats, Duration, Hourly, Overview, Products, SalesSeries, Stock, StockItem } from './types';
 
 const scope = { all_stores: true, store_id: null, store_name: null } as const;
 
@@ -136,5 +136,49 @@ export const customers = (over: Partial<Customers> = {}): Customers => ({
       },
     ],
   },
+  ...over,
+});
+
+const dur = (count: number, p50: number | null = null, p90: number | null = null): Duration => ({ count, p50_minutes: p50, p90_minutes: p90 });
+
+export const delivery = (over: Partial<DeliveryStats> = {}): DeliveryStats => ({
+  scope,
+  grain: 'week',
+  from: '2026-10-26',
+  to: '2026-11-22',
+  delivers: true,
+  delivering_stores: [
+    { id: 1, name: '居住区本店' },
+    { id: 5, name: '発着場中央店' },
+  ],
+  min_sample: 5,
+  total: {
+    orders: 200,
+    pickup_orders: 170,
+    delivery_orders: 30,
+    delivery_share_pct: 15,
+    delivery_sales_lumi: 48000,
+    delivery_fee_lumi: 6000,
+    attempts: 32,
+    absent: 2,
+    failed_other: 1,
+    absence_rate_pct: 6.3,
+    order_to_door: dur(28, 80.4, 183.1),
+    ride: dur(30, 32.5, 48),
+  },
+  points: [
+    { start: '2026-10-26', state: 'open', pickup_orders: 90, delivery_orders: 0, order_to_door: dur(0), ride: dur(0) },
+    { start: '2026-11-02', state: 'closed', pickup_orders: null, delivery_orders: null, order_to_door: dur(0), ride: dur(0) },
+    { start: '2026-11-09', state: 'partial', pickup_orders: null, delivery_orders: null, order_to_door: dur(0), ride: dur(0) },
+    { start: '2026-11-16', state: 'open', pickup_orders: 30, delivery_orders: 10, order_to_door: dur(3), ride: dur(10, 31.6, 47.2) },
+  ],
+  zones: [
+    { zone_id: 1, name: '居住区', delivery_orders: 30, delivery_sales_lumi: 48000, attempts: 32, absent: 2, failed_other: 1, absence_rate_pct: 6.3, order_to_door: dur(28, 80.4, 183.1), ride: dur(30, 32.5, 48) },
+    { zone_id: 4, name: '遺跡', delivery_orders: 0, delivery_sales_lumi: 0, attempts: 0, absent: 0, failed_other: 0, absence_rate_pct: null, order_to_door: dur(0), ride: dur(0) },
+  ],
+  slots: [
+    { hour: 10, capacity: 2400, booked: 20, fill_pct: 0.8 },
+    { hour: 21, capacity: 600, booked: 0, fill_pct: 0 },
+  ],
   ...over,
 });

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { jsonResponse } from '../staff/test-fixtures';
-import { loadCustomers, loadHourly, loadOverview, loadProducts, loadSales, loadStock } from './loaders';
+import { loadCustomers, loadDelivery, loadHourly, loadOverview, loadProducts, loadSales, loadStock } from './loaders';
 import { overview } from './test-fixtures';
 
 type FetchCall = { url: string; init: RequestInit };
@@ -34,18 +34,20 @@ describe('分析の取得', () => {
     expect(header(calls[0]!, 'Authorization')).toBe('Bearer tok-1');
     expect(calls[0]!.init.cache).toBe('no-store');
   });
-  it('売上・商品・時間帯・在庫・顧客のパスと条件', async () => {
+  it('売上・商品・時間帯・在庫・宅配・顧客のパスと条件', async () => {
     const calls = stubFetch(...Array.from({ length: 5 }, () => jsonResponse(200, {})), jsonResponse(200, {}));
     await loadSales('t', { storeId: 2, grain: 'week', count: 12 });
     await loadProducts('t', { storeId: null, days: 28 });
     await loadHourly('t', { storeId: 4, days: 56 });
     await loadStock('t', { storeId: null });
+    await loadDelivery('t', { storeId: 1, grain: 'week', count: 8 });
     await loadCustomers('t');
     expect(calls.map((c) => c.url.replace(/^https?:\/\/[^/]+/, ''))).toEqual([
       '/api/analytics/sales?grain=week&count=12&store_id=2',
       '/api/analytics/products?days=28',
       '/api/analytics/hourly?days=56&store_id=4',
       '/api/analytics/stock',
+      '/api/analytics/delivery?grain=week&count=8&store_id=1',
       '/api/analytics/customers',
     ]);
   });

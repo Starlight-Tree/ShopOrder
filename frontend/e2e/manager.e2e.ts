@@ -3,12 +3,13 @@ import { MANAGER_EMAIL, login, newPage } from './support/accounts';
 
 // 店長の分析（/manager）。docs/analytics.md の「未確認」だった目視のうち、機械で判定できる分を、実ブラウザーで毎回確かめる:
 // グラフが描画される（Recharts v3 の幅 0 の不具合の再発を防ぐ。線・棒が実際に描かれることまで）・390px で横スクロールが出ない・
-// 週月の切り替え・店の切り替え・「表で見る」・ツールチップ・コホートの表・ダーク。ダミーの履歴 90 日つきの DB（全店の店長）。
+// 週月の切り替え・店の切り替え・「表で見る」・ツールチップ・コホートの表・ダーク。ダミーの履歴 90 日（宅配つき）の DB（全店の店長）。
 // 文字の切れや色の読みやすさのような、見た目の良し悪しは判定できない（目視）。
-const PAGES = ['/manager', '/manager/sales', '/manager/products', '/manager/hours', '/manager/stock', '/manager/customers'];
+const PAGES = ['/manager', '/manager/sales', '/manager/products', '/manager/hours', '/manager/stock', '/manager/delivery', '/manager/customers'];
 
 const LINE = '.recharts-line-curve';
 const BAR = '.recharts-bar-rectangle';
+const AREA = '.recharts-area-curve';
 // グラフを持つ画面ごとの、グラフのカード（見出し）と、描かれているはずの印（線・棒）。時間帯は HTML の表だけ（別のテスト）
 const CHARTS: Record<string, { title: string; mark: string }[]> = {
   '/manager': [{ title: '売上の推移（日ごと）', mark: LINE }],
@@ -17,6 +18,10 @@ const CHARTS: Record<string, { title: string; mark: string }[]> = {
   '/manager/stock': [
     { title: '在庫の残日数', mark: BAR },
     { title: '廃棄の量と理由', mark: BAR },
+  ],
+  '/manager/delivery': [
+    { title: '店頭と宅配の推移（週ごと）', mark: AREA },
+    { title: '時間枠ごとの予約', mark: BAR },
   ],
   '/manager/customers': [{ title: 'RFM の分布（区分ごとの人数）', mark: BAR }],
 };
@@ -129,6 +134,25 @@ test.describe('ライト・デスクトップ', () => {
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.move(box.x + box.width / 2 + 5, box.y + box.height / 2 + 2);
     await expect(page.locator('.recharts-tooltip-wrapper').filter({ hasText: /ルミ/ }).first()).toBeVisible();
+  });
+
+  test('宅配: 数字が入っていて、所要時間のグラフが 2 つ出る。宅配をしない店では、している店を案内する', async ({ page }) => {
+    await page.goto('/manager/delivery');
+    await expect(page.getByRole('region', { name: '宅配の要点' }).getByText(/^[1-9][\d,]* 件$/)).toBeVisible();
+    const time = card(page, '配達の所要時間（週ごと）');
+    await expect(time.locator('.recharts-wrapper > svg.recharts-surface')).toHaveCount(2);
+    expect(await time.locator(LINE).count(), '半分と 9 割の線が、2 つずつある').toBeGreaterThanOrEqual(4);
+    await time.getByRole('button', { name: '表で見る' }).click();
+    expect(await time.locator('td').allInnerTexts()).toEqual(expect.arrayContaining([expect.stringMatching(/^\d+ 分 \/ \d+ 分$/)]));
+    // 棒の右の数字は、0 件の時間枠にも出る（行の数 = 数字の数）
+    const slots = card(page, '時間枠ごとの予約');
+    const labels = await slots.locator('.recharts-label-list text').allTextContents(); // svg の文字には innerText が無い
+    await slots.getByRole('button', { name: '表で見る' }).click();
+    expect(labels).toEqual(await slots.locator('td[data-label="予約"]').allInnerTexts());
+    await page.getByLabel('表示する店').selectOption({ label: '岩山学園前店' });
+    await page.getByRole('button', { name: '切り替える' }).click();
+    await expect(page.getByText('この店は宅配をしていません。')).toBeVisible();
+    await expect(page.getByText(/宅配をしているのは、.*居住区本店.*の 6 店です/)).toBeVisible();
   });
 
   test('顧客: RFM とコホートの表が出て、5 人未満の人数は伏せる', async ({ page }) => {
