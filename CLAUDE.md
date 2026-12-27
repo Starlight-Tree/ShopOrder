@@ -14,15 +14,15 @@ Stack: Go (`backend/`; standard library + pgx), Next.js + TypeScript (`frontend/
 
 ## Status
 
-As of 2026-11-21 (E2E line: 2026-12-25; migrations, not-started screens and manager analytics scope: 2026-12-26). Canonical per-phase status and remaining work: [docs/roadmap.md](docs/roadmap.md).
+As of 2026-11-21 (manager analytics scope: 2026-12-26; migrations, P5 and the E2E line: 2026-12-27). Canonical per-phase status and remaining work: [docs/roadmap.md](docs/roadmap.md).
 
 - P0 and P1: done.
-- P2 (delivery), P3 (chat), P4 (analytics): backend and evals are merged into `main` (migrations 0001–0014).
+- P2 (delivery), P3 (chat), P4 (analytics), P5 (notifications, contact threads, per-customer screens): merged into `main` (migrations 0001–0017).
 - Screens exist for customer ordering (`/`; store pickup and delivery; delivery has address, time slot, handover PIN and progress), store staff (`/staff`: kitchen board, inventory, dispatch `/staff/dispatch`, courier `/staff/courier`) and manager analytics (`/manager`).
 - Delivery screens are merged into `main`: unit tests and `scripts/verify.sh frontend lint` pass; the per-role browser check was done before the last fix.
-- Chat (`/chat`): mock model only (evals: `backend/eval_test.go`).
-- Not started: P5 notifications, contact threads and per-customer screens (customer aggregates, RFM and cohorts, are in P4). P6 (real LLM, real payments, public hosting) is deferred.
-- E2E (Playwright) is in `frontend/e2e/`: pickup and delivery flows and manager analytics. It runs in `scripts/verify.sh e2e` and the CI `e2e` job. Some visual browser checks are not done ([docs/analytics.md](docs/analytics.md) 「未確認」).
+- Chat (`/chat`): mock model only (evals: `backend/eval_test.go`). The contact AI (summary, reply draft) is mock only too.
+- P6 (real LLM, real payments, public hosting) is deferred.
+- E2E (Playwright) is in `frontend/e2e/`: pickup and delivery flows, chat, contact threads, per-customer screens and manager analytics. It runs in `scripts/verify.sh e2e` and the CI `e2e` job. Some visual browser checks are not done ([docs/analytics.md](docs/analytics.md) 「未確認」).
 
 ## Commands
 
