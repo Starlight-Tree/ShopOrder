@@ -69,7 +69,7 @@ flowchart LR
     B[ブラウザー] --> F["Next.js<br/>frontend（:3400）"]
     F -->|"サーバー側から呼ぶ"| A["Go の API<br/>backend（:8400）"]
     A --> DB[("Postgres 17")]
-    W["worker<br/>（API と同じイメージ）"] --> DB
+    W["worker<br/>（API と同じ<br/>イメージ）"] --> DB
 ```
 
 Docker Compose で、DB・API・worker・画面を動かします。本番環境はありません。ブラウザーは API を直接呼ばず、画面のサーバー側が呼びます（[docs/api.md](docs/api.md)）。店のスタッフと店長は、別々にログインします。詳しくは [docs/architecture.md](docs/architecture.md)。
