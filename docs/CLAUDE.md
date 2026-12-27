@@ -1,25 +1,25 @@
-# docs/（文書）
+# docs/
 
-どの文書が何の正本か。同じ事実を複数の文書に書かない。他の文書からは、リンクで指す。規則は [.claude/rules/docs.md](../.claude/rules/docs.md)。
+Which doc is canonical for what. State each fact in one doc only; link to it from the others. Rules for editing docs: [.claude/rules/docs.md](../.claude/rules/docs.md).
 
-| 文書 | 正本であること |
+| Doc | Canonical for |
 |---|---|
-| [world.md](world.md) | 世界観・店・メニュー・価格（ルミ）・宅配の設定。区分は「資料」「決定」「新設」。資料どうしの食い違い |
-| [requirements.md](requirements.md) | 誰が何をするか・範囲（MVP / 後 / やらない）・守ること・未決（既定つき） |
-| [architecture.md](architecture.md) | 構成・認証・差し替え口・スタック・流用の地図・個人情報 |
-| [data-model.md](data-model.md) | テーブルと制約 |
-| [order-flow.md](order-flow.md) | 注文の状態・確定の手順・在庫の確保・宅配の決まり |
-| [chat.md](chat.md) | チャットの設計（ツール・安全・構成・評価）。確定は画面のボタンだけ |
-| [development.md](development.md) | 開発の手順（テスト・マイグレーション・ダミーデータの投入・名前の決まり・DB 改名の手順） |
-| [analytics.md](analytics.md) | 分析の作り方・画面・顧客データの作法・ダミーデータ |
-| [metrics.md](metrics.md) | 分析の指標の定義（メトリクス辞書）。閾値の数字は `backend/analytics_rules.go` の 1 か所 |
-| [roadmap.md](roadmap.md) | 段階（P0〜P6）と状態 |
-| [go-migration.md](go-migration.md) | API を Python から Go に置き換えた記録（範囲・構成・確かめ方・意図して違う点・戻し方） |
-| [decisions/](decisions/README.md) | 決定（ADR）。1 件 1 ファイル。決定済みのものは、決定・理由・数値を書き換えず、新しい ADR で置き換える |
+| [world.md](world.md) | Setting, stores, menu, prices (ルミ), delivery settings. Categories 「資料」「決定」「新設」. Conflicts between source materials |
+| [requirements.md](requirements.md) | Who does what; scope (MVP / later / not doing); rules to keep; open questions (with defaults) |
+| [architecture.md](architecture.md) | Structure, auth, provider swap points, stack, map of reused code, personal data |
+| [data-model.md](data-model.md) | Tables and constraints |
+| [order-flow.md](order-flow.md) | Order states, confirmation steps, stock reservation, delivery rules |
+| [chat.md](chat.md) | Chat design (tools, safety, structure, evals). Only the on-screen button confirms |
+| [development.md](development.md) | Dev procedures (tests, migrations, seeding dummy data, naming rules, DB rename procedure) |
+| [analytics.md](analytics.md) | How analytics is built, its screens, handling of customer data, dummy data |
+| [metrics.md](metrics.md) | Definitions of the analytics metrics (metrics dictionary). Threshold numbers live in one place: `backend/analytics_rules.go` |
+| [roadmap.md](roadmap.md) | Phases (P0–P6) and status |
+| [go-migration.md](go-migration.md) | Record of replacing the Python API with Go (scope, structure, how it was verified, intentional differences, rollback) |
+| [decisions/](decisions/README.md) | Decisions (ADRs), one per file. Never rewrite the decision, reasons or numbers of a decided ADR; replace it with a new ADR |
 
-## 書き方
+## Writing
 
-- 数字と状態には、日付と測り方を添える。確認していないことは「未確認」と書く。
-- 世界観の値（店・メニュー・価格・宅配の設定）は world.md だけに書く。他は、その節へのリンク。
-- 設計の数字（15 分・5 回・30 日など）は「設計の既定」で、設定値にする。実測ではない。
-- 実装したら、該当する設計の文書の「状態」を直す（実装の文書に、設計の約束を二重に書かない）。
+- Give numbers and status a date and how they were measured. Write 「未確認」 for anything not verified.
+- Write setting values (stores, menu, prices, delivery settings) only in world.md; elsewhere, link to its section.
+- Design numbers (15 minutes, 5 times, 30 days, etc.) are 「設計の既定」: make them configurable values. They are not measurements.
+- After implementing, update the 「状態」 of the matching design doc. Do not repeat design promises in implementation docs.
