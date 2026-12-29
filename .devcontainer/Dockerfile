@@ -4,7 +4,7 @@
 # Docker の CLI は Debian 13 のパッケージで、ソケットもデーモンも含まない。dev は Docker に繋がない（ホストのソケットも、プロキシも渡さない）。
 # 使うのは、デーモンの要らない `docker compose config`（scripts/verify.sh の lint 段。Compose の構文の検査）だけ。
 # Docker-outside-of-Docker の feature は使わない（ホストのソケットを dev にマウントするため）。
-# postgresql-client は、db・test-db（Postgres 17）を覗くための psql。scripts/dev.sh も、DB が空かどうかを psql で見る。
+# postgresql-client は、db（Postgres 17）を覗くための psql。scripts/dev.sh も、DB が空かどうかを psql で見る。
 FROM mcr.microsoft.com/devcontainers/base:trixie@sha256:41ff7ce12ec45f2704f27a6e091831186ad922ec8112e6339425bfefdf5a70f9
 
 RUN export DEBIAN_FRONTEND=noninteractive \
@@ -28,3 +28,14 @@ RUN export DEBIAN_FRONTEND=noninteractive \
         libdrm2 libgbm1 libglib2.0-0t64 libnspr4 libnss3 libpango-1.0-0 libx11-6 libxcb1 libxcomposite1 \
         libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2 \
     && rm -rf /var/lib/apt/lists/*
+
+# テスト用の PostgreSQL のサーバー。scripts/with-test-services.sh が、テストの間だけ起動する（常に動く DB は作らない）。
+# 版は 17（Debian 13 の標準。開発用の db と同じ）。既定のクラスターは作らせない（create_main_cluster）。
+RUN export DEBIAN_FRONTEND=noninteractive \
+    && apt-get update -y \
+    && apt-get install -y --no-install-recommends postgresql-common \
+    && sed -i 's/^#create_main_cluster .*/create_main_cluster = false/' /etc/postgresql-common/createcluster.conf \
+    && grep -qx 'create_main_cluster = false' /etc/postgresql-common/createcluster.conf \
+    && apt-get install -y --no-install-recommends postgresql-17 \
+    && rm -rf /var/lib/apt/lists/* \
+    && /usr/lib/postgresql/17/bin/initdb --version

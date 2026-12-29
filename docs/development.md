@@ -14,10 +14,11 @@
 |---|---|---|---|
 | `dev` | `shoporder-devcontainer` | 開発コンテナ。API（8400）・worker・画面（3400）が、この中のプロセスとして動く | 開発コンテナを開いたとき。アプリは、中で `scripts/dev.sh` |
 | `db` | `shoporder-db` | 開発用の Postgres 17（ボリューム `shoporder_pg-data`。外へ出られないネットワーク） | 開発コンテナを開いたとき（`runServices`） |
-| `test-db` | `shoporder-test-db` | 使い捨ての Postgres 17（tmpfs。外へ出られないネットワーク） | 開発コンテナを開いたとき（`runServices`） |
 | `api`・`worker`・`frontend` | `shoporder-<サービス名>` | サービスごとのコンテナで動かす形（README のクイックスタート。画面 3410・API 8410） | ホストで `docker compose up -d --build`。開発では起動しない |
 
 dev は Docker に繋がない（ホストのソケットも、プロキシも渡さない）。Docker の操作は、ホストで行う。
+
+テスト用の DB は、常に動くコンテナにしない。`scripts/with-test-services.sh <コマンド>` が、dev の中で、使い捨ての Postgres 17 をコマンドの間だけ動かし、接続先（`TEST_DATABASE_URL`）をそのコマンドにだけ渡す（2026-12-29 から。その前は、コンテナ `shoporder-test-db` が動き続けていた）。
 
 | ボリューム | 中身 |
 |---|---|
@@ -30,7 +31,7 @@ Python 時代の `shoporder-dev-venv` は、Go への置き換えで使わなく
 
 **初回（ホスト → コンテナ）**
 
-1. VS Code の「Reopen in Container」。`initializeCommand` が、ボリューム `shoporder-claude-config`（無ければ）を作る。`db` と `test-db` も、一緒に起動する。
+1. VS Code の「Reopen in Container」。`initializeCommand` が、ボリューム `shoporder-claude-config`（無ければ）を作る。`db` も、一緒に起動する。
 2. ボリュームは空で始まる。コンテナ用の `CLAUDE.md`（先頭に `@shared-rules.md`。JobNavi と同じ形）と、ホストの `settings.json` からホスト専用の項目（Chrome のフック・`mcp__claude-in-chrome__*` の拒否）と `modelSettings` を除いた写しだけを置く（認証情報と `.claude.json` は写さない）。そのあと `~/.claude/bin/sync-shared-rules.sh --apply` で共通ルールを入れ、コンテナの中で Claude Code にログインする（ログインは人が行う）。**置かないと、コンテナの中の Claude に、日本語での応答・承認・バックアップの規則が効かない。**
 3. コンテナの中で、1 回だけ: `cd frontend && npm ci`（専用ボリュームに入る。ホストの作業ツリーには書かない）。Go は、開発コンテナの feature が入れる（版は `backend/go.mod`）。
 4. コンテナの中で `scripts/dev.sh`（次の項）。
@@ -51,7 +52,7 @@ scripts/dev.sh    # 画面 http://localhost:3400、API の死活確認 http://lo
 
 **コンテナの中で行う**
 
-- `scripts/verify.sh`: `TEST_DATABASE_URL`（`test-db`）と `VERIFY_ALLOW_REMOTE_DB=test-db` は設定済み。`go` が無いと、バックエンドの段は「未実行」（終了コード 2）。フロントは、スクラッチのコピーではなく `cd frontend && npm ci` を直接流す。テスト用の Postgres の `docker run` は要らない。`scripts/dev.sh` を動かしたままでも流せる（テストと E2E は、別の DB と別のポート 3401・8401 を使う。2026-12-29 に確かめたのは `backend` と `lint` の段だけで、`frontend`・`e2e` の段を同時に流すことは未確認）。
+- `scripts/verify.sh`: DB を使う段は、自分で `scripts/with-test-services.sh` を通る。`go` が無いと、バックエンドの段は「未実行」（終了コード 2）。フロントは、スクラッチのコピーではなく `cd frontend && npm ci` を直接流す。テスト用の Postgres の `docker run` は要らない。`scripts/dev.sh` を動かしたままでも流せる（テストと E2E は、別の DB と別のポート 3401・8401 を使う。2026-12-29 に確かめたのは `backend` と `lint` の段だけで、`frontend`・`e2e` の段を同時に流すことは未確認）。
 - マイグレーションの状態の確認・ダミーデータの入れ直し・分析の集計（下の「マイグレーション」「ダミーデータ」）。`cd backend && go run . <サブコマンド>` が、開発用の DB（`DATABASE_URL`）に向く。
 - dev は、開発用の DB（ホスト名 `db`・DB 名 `shoporder`）にも届く。テストがこの DB を作り直さない守りは、下の「テスト」（`VERIFY_ALLOW_REMOTE_DB` と `backend/guards.go`）。どちらの許可にも、`db` を足さない。
 
@@ -60,7 +61,7 @@ scripts/dev.sh    # 画面 http://localhost:3400、API の死活確認 http://lo
 - `.devcontainer/` の編集と、コンテナの再ビルド・再作成（VS Code の Rebuild か、`devcontainer up --workspace-folder . --remove-existing-container`）。
 - DB のバックアップ（`docker compose exec` での `pg_dump`。下の「マイグレーション」）と、DB のコンテナのログ（`docker logs shoporder-db`）。
 - サービスごとのコンテナでの起動（README のクイックスタート。画面 3410・API 8410）。開発コンテナの `scripts/dev.sh` と同じ `db` を使い、ポートは重ならない（2026-12-29 に確かめたのは `docker compose config -q` が通ることまで。3410・8410 での起動と、同時に動かすことは未確認）。
-- **orphan の警告**: ホストで、ルートの `docker-compose.yml` だけを読む `docker compose up` などを流すと、`Found orphan containers (shoporder-devcontainer, shoporder-test-db)` と出る。`dev` と `test-db` は `.devcontainer/docker-compose.yml` の定義で、同じプロジェクト `shoporder` に属すため。**無害で、放置してよい。`--remove-orphans` は付けない**（開発コンテナと `test-db` が消える）。警告だけ消すなら、`COMPOSE_IGNORE_ORPHANS=true` を付けて流す（`.env` に足すなら、ユーザーが行う）。ソースで確認: 2026-11-26 に、`docker compose up -d db` で警告が出ること、この変数を付けると出ないことを実測した。
+- **orphan の警告**: ホストで、ルートの `docker-compose.yml` だけを読む `docker compose up` などを流すと、`Found orphan containers (shoporder-devcontainer)` と出る。`dev` は `.devcontainer/docker-compose.yml` の定義で、同じプロジェクト `shoporder` に属すため。**無害で、放置してよい。`--remove-orphans` は付けない**（開発コンテナが消える）。警告だけ消すなら、`COMPOSE_IGNORE_ORPHANS=true` を付けて流す（`.env` に足すなら、ユーザーが行う）。ソースで確認: 2026-11-26 に、`docker compose up -d db` で警告が出ること、この変数を付けると出ないことを実測した。
 - `git worktree` の作成・削除。`.git` をホストと共有しているが、ワークツリーの登録は絶対パスを持つ。コンテナの中の `git worktree prune` は、ホストのワークツリーの登録を消す。
 
 **読み取り専用で重ねたもの**（コンテナの再作成のあとに効く）
@@ -84,15 +85,15 @@ Compose・Dockerfile・CI のイメージは、`タグ@sha256:…` で固定す�
 
 | 対象 | コマンド | 前提 |
 |---|---|---|
-| バックエンド | `cd backend && TEST_DATABASE_URL=<URL> go test -race -count=1 ./...` | 使い捨ての Postgres 17。Go（`backend/go.mod` の版以上）。旧 Python の API の応答（`testdata/golden_api.json`）の再生・チャットの評価（`eval_test.go`）を含む |
-| 評価（チャット） | 上のバックエンドのテストに含まれる（`backend/eval_test.go`。golden set 32 件と安全の評価。実 API は呼ばない）。単独なら `go test -run TestEval ./...` | 同上（[evals/README.md](../evals/README.md)） |
+| バックエンド | `cd backend && ../scripts/with-test-services.sh go test -race -count=1 ./...` | 開発コンテナ（使い捨ての Postgres 17 を、テストの間だけ動かす）。Go（`backend/go.mod` の版以上）。旧 Python の API の応答（`testdata/golden_api.json`）の再生・チャットの評価（`eval_test.go`）を含む |
+| 評価（チャット） | 上のバックエンドのテストに含まれる（`backend/eval_test.go`。golden set 32 件と安全の評価。実 API は呼ばない）。単独なら `../scripts/with-test-services.sh go test -run TestEval ./...` | 同上（[evals/README.md](../evals/README.md)） |
 | フロントエンド | `cd frontend && npm ci && npm test && npm run build && npm run typecheck` | Node 24。`typecheck` は `build` の後 |
-| E2E（実ブラウザー） | `cd frontend && npm run test:e2e` | Playwright（Chromium）。**開発コンテナで流す。** 使い捨ての `test-db` に `shop_order_e2e` を作り直し、API（`go run . e2e-server`。ダミーの履歴 90 日〔宅配つき〕。ポート 8401）と画面（`next build` → `next start`。ポート 3401）を立てる。Go と `TEST_DATABASE_URL` が要る。Chromium は、コンテナの作成時に `.devcontainer/install-playwright.sh` が取得する（`~/.cache/ms-playwright`。ボリューム `shoporder-playwright-browsers` なので、作り直しても残る）。決済・配達・通知・チャットは模擬で、実 API は呼ばない |
-| まとめて | `scripts/verify.sh [backend\|frontend\|e2e\|lint\|all]` | 依存は先に入れておく（インストールはしない）。バックエンドと E2E の段は、`TEST_DATABASE_URL` を環境変数で渡さないか、そのホストが localhost・127.0.0.1・[::1] 以外だと「未実行」（使い捨てのサーバーなら、`VERIFY_ALLOW_REMOTE_DB` にそのホスト名を入れて解除。完全一致）。終了コード: 0 = すべて合格 / 1 = 失敗あり / 2 = 未実行がある / 64 = 引数の誤り |
+| E2E（実ブラウザー） | `cd frontend && ../scripts/with-test-services.sh npm run test:e2e` | Playwright（Chromium）。**開発コンテナで流す。** 使い捨ての Postgres に `shop_order_e2e` を作り直し、API（`go run . e2e-server`。ダミーの履歴 90 日〔宅配つき〕。ポート 8401）と画面（`next build` → `next start`。ポート 3401）を立てる。Go が要る。Chromium は、コンテナの作成時に `.devcontainer/install-playwright.sh` が取得する（`~/.cache/ms-playwright`。ボリューム `shoporder-playwright-browsers` なので、作り直しても残る）。決済・配達・通知・チャットは模擬で、実 API は呼ばない |
+| まとめて | `scripts/verify.sh [backend\|frontend\|e2e\|lint\|all]` | 依存は先に入れておく（インストールはしない）。バックエンドと E2E の段は、開発コンテナでは、使い捨ての Postgres を自分で動かす。ほかの場所では、`TEST_DATABASE_URL` を環境変数で渡さないか、そのホストが localhost・127.0.0.1・[::1] 以外だと「未実行」（使い捨てのサーバーなら、`VERIFY_ALLOW_REMOTE_DB` にそのホスト名を入れて解除。完全一致）。終了コード: 0 = すべて合格 / 1 = 失敗あり / 2 = 未実行がある / 64 = 引数の誤り |
 
 - `TEST_DATABASE_URL` が指すサーバーでは、テスト用の DB を `DROP DATABASE IF EXISTS` → `CREATE` で作り直す。**使い捨てのサーバーに向ける。** 消す前に、`backend/guards.go` が、ホスト（`test-db`・`localhost`・`127.0.0.1`・`::1` だけ）と DB 名（`shop_order_*` だけ）を完全一致で検査し、外れれば止まる（`e2e-server` も同じ）。無いと、DB を使うテストは飛ばされる（CI は、スキップが 1 件でもあれば落とす）。
-- 使い捨ての Postgres の例: `docker run -d --rm --name shoporder-test-pg -p 127.0.0.1:55432:5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17`（URL は `postgresql://postgres@127.0.0.1:55432/postgres`）。
-- E2E（`frontend/e2e/`、2026-11-22 に導入）の範囲: 店頭受け取りの通し（他店のスタッフに出ない確認つき）、宅配の通し（住所・翌日の時間枠 → 調理 → 配車 → 配達員 → 暗証コード。集荷前は暗証コードが出ない確認つき）、チャットでの注文（店頭と宅配。「はい」では確定しない・押し直しても注文は 1 つ・他人の会話は開けない・幅 390px）、店長の分析（確認の内容は [analytics.md](analytics.md)）。テストごとに顧客の開発用ログイン名（Cookie）を分ける（`e2e/support/accounts.ts`）。`npm run build` と E2E は、どちらも `frontend/.next` を使うので、同時には流せない（`frontend/scripts/next-lock.mjs` が、後から始めた方を断る）。`scripts/verify.sh`（引数なしか `e2e`）にも入っている。直している間は、触れた spec だけを `npm run test:e2e -- e2e/<名前>.e2e.ts` で流す。
+- 開発コンテナの外で流すときの、使い捨ての Postgres の例: `docker run -d --rm --name shoporder-test-pg -p 127.0.0.1:55432:5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17`（URL は `postgresql://postgres@127.0.0.1:55432/postgres`）。
+- E2E（`frontend/e2e/`、2026-11-22 に導入）の範囲: 店頭受け取りの通し（他店のスタッフに出ない確認つき）、宅配の通し（住所・翌日の時間枠 → 調理 → 配車 → 配達員 → 暗証コード。集荷前は暗証コードが出ない確認つき）、チャットでの注文（店頭と宅配。「はい」では確定しない・押し直しても注文は 1 つ・他人の会話は開けない・幅 390px）、店長の分析（確認の内容は [analytics.md](analytics.md)）。テストごとに顧客の開発用ログイン名（Cookie）を分ける（`e2e/support/accounts.ts`）。`npm run build` と E2E は、どちらも `frontend/.next` を使うので、同時には流せない（`frontend/scripts/next-lock.mjs` が、後から始めた方を断る）。`scripts/verify.sh`（引数なしか `e2e`）にも入っている。直している間は、触れた spec だけを `../scripts/with-test-services.sh npm run test:e2e -- e2e/<名前>.e2e.ts` で流す。
 - E2E のためにイメージへ足したもの: Chromium に要るライブラリーとフォント（`.devcontainer/Dockerfile`。ヘッドレスなので xvfb は入れない）。足した後は、開発コンテナの再ビルドが要る（ホストで行う）。
 - ホストの `node_modules` は、Linux 用のことがある。動かなければ、スクラッチのコピーで `npm ci` して流す（`scripts/verify.sh` の冒頭）。
 

@@ -1,6 +1,7 @@
-# 開発コンテナ（dev）とテスト用の DB（test-db）の定義。devcontainer.json の dockerComposeFile が、../docker-compose.yml（db と、サービスごとのコンテナの api・worker・frontend）に重ねて読む。
-# 開発では、アプリ（API・worker・画面）を dev の中のプロセスとして動かす（scripts/dev.sh。画面 3400・API 8400）。別のコンテナにするのは、db と test-db だけ。
-# ホストの `docker compose up`（ルートの docker-compose.yml だけ）には、dev も test-db も含まれない。
+# 開発コンテナ（dev）の定義。devcontainer.json の dockerComposeFile が、../docker-compose.yml（db と、サービスごとのコンテナの api・worker・frontend）に重ねて読む。
+# 開発では、アプリ（API・worker・画面）を dev の中のプロセスとして動かす（scripts/dev.sh。画面 3400・API 8400）。別のコンテナにするのは、db だけ。
+# テスト用の DB は、常に動くコンテナにしない。scripts/with-test-services.sh が、dev の中で、テストの間だけ動かす。
+# ホストの `docker compose up`（ルートの docker-compose.yml だけ）には、dev は含まれない。
 # 相対パスは、最初のファイル（../docker-compose.yml）のあるリポジトリ直下が基準（このファイルの場所ではない）。
 services:
   dev:
@@ -15,8 +16,6 @@ services:
     command: sleep infinity
     depends_on:
       db:
-        condition: service_healthy
-      test-db:
         condition: service_healthy
     # ホストのブラウザーから開くポート。scripts/dev.sh が、dev の中で同じ番号で待ち受ける。127.0.0.1 にだけ出す。
     # ルートの docker-compose.yml の frontend・api（3410・8410）とは、重ならない番号。
@@ -78,52 +77,24 @@ services:
       LOCAL_UTC_OFFSET_HOURS: "${LOCAL_UTC_OFFSET_HOURS:-9}"
       RECONCILE_HOUR: "${RECONCILE_HOUR:-3}"
       IDEMPOTENCY_SWEEP: "${IDEMPOTENCY_SWEEP:-off}"
-      # バックエンドのテスト用。開発用の DB（db）ではなく、使い捨ての test-db を指す（テストは DROP DATABASE IF EXISTS → CREATE をする）。
+      # テストの接続先（TEST_DATABASE_URL）は、ここに置かない。scripts/with-test-services.sh が、一時の DB の接続先を、流すコマンドにだけ渡す
+      # （テストは DROP DATABASE IF EXISTS → CREATE をする）。
       # dev は開発用の DB にも届く。テストが開発用の DB を作り直さない守りは、次の 2 つ（どちらも完全一致）。
       #   - scripts/verify.sh は、TEST_DATABASE_URL のホストが localhost か、VERIFY_ALLOW_REMOTE_DB でなければ流さない
-      #     （許すホスト名は test-db だけを置く。1 のような「全部許す」値は効かない）。
-      #   - backend/guards.go は、DB を消す前に、ホスト（test-db・localhost のみ）と DB 名（shop_order_*）を検査する。
+      #     （VERIFY_ALLOW_REMOTE_DB は、dev には置かない。1 のような「全部許す」値は効かない）。
+      #   - backend/guards.go は、DB を消す前に、ホスト（localhost・127.0.0.1 など）と DB 名（shop_order_*）を検査する。
       #     開発用の DB は、ホスト名 db・DB 名 shoporder で、どちらにも当たらない。
       # VERIFY_ALLOW_REMOTE_DB と guards.go の許可に、db を足さない。テストの接続先に DATABASE_URL を使わない。
-      TEST_DATABASE_URL: postgresql://postgres@test-db:5432/postgres
-      VERIFY_ALLOW_REMOTE_DB: "test-db"
     # dev-net（外へ出る普通の bridge。npm・Go のモジュール・Claude Code。ホストへ出すポートも、ここを通る）、
-    # backend-net（開発用の db。ルートの docker-compose.yml の、外へ出られないネットワーク）、test-net（test-db 用。外へ出られない）に繋ぐ。
+    # backend-net（開発用の db。ルートの docker-compose.yml の、外へ出られないネットワーク）に繋ぐ。
     # frontend-net には繋がない（サービスごとのコンテナの api・frontend 用）。
     networks:
       - dev-net
       - backend-net
-      - test-net
-
-  # バックエンドのテスト用の、使い捨ての Postgres 17。データは tmpfs（止めると消える）。認証は trust だが、test-net（internal）の外には出ない。
-  # tmpfs は 1 GiB で頭打ち（コンテナのメモリに数えられる。テストの DB は固定の名前で作り直すので、数は増えない）。足りなければ、ここを上げる。
-  test-db:
-    image: postgres:17@sha256:b8faeff7712663c2773a190181e1246e37e364b887611c04658c28b44e2408fe
-    container_name: shoporder-test-db
-    labels:
-      local.ui.group: "Devcontainers"
-    environment:
-      POSTGRES_HOST_AUTH_METHOD: trust
-    tmpfs:
-      - /var/lib/postgresql/data:size=1g
-    networks:
-      - test-net
-    healthcheck:
-      # -h 127.0.0.1: 初回の初期化中の一時サーバー（ソケットだけ待ち受ける）を、起動済みと見なさないため
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-      start_period: 10s
-    restart: unless-stopped
 
 networks:
   # dev が外へ出るための、普通の bridge。Compose が shoporder_dev-net の名前で作る。
   dev-net:
-  # dev と test-db だけが繋がる。internal: 外へも、ホストへも出られない。
-  test-net:
-    name: shoporder-test
-    internal: true
 
 volumes:
   # このプロジェクト専用。devcontainer.json の initializeCommand が、無ければ作る（`docker volume create` は冪等）。

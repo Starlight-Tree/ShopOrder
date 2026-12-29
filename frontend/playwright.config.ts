@@ -4,7 +4,7 @@ import { defineConfig, devices } from '@playwright/test';
 // E2E 用にビルドした Next.js の画面（next start）を、別のポートで立てて、実ブラウザー（Chromium）でつなぐ。
 // 決済・配達・通知・チャットは模擬。実 API は呼ばない。ポートは開発用（3400・8400）と重ならない（3401・8401）。
 // 画面のビルドは、他の `npm run build`（scripts/verify.sh frontend など）と同じ frontend/.next に出る。同時に流せないよう、scripts/next-lock.mjs が止める（npm run test:e2e で流す。`npx playwright test` を直接呼ぶと、鍵を取らない）。
-// 前提: TEST_DATABASE_URL（使い捨ての Postgres の管理用 URL。開発コンテナでは設定済み）と、Go（`go run` が使える）。
+// 前提: TEST_DATABASE_URL（使い捨ての Postgres の管理用 URL。開発コンテナでは scripts/with-test-services.sh が渡す）と、Go（`go run` が使える）。
 const API_PORT = Number(process.env.E2E_API_PORT ?? 8401);
 const WEB_PORT = Number(process.env.E2E_WEB_PORT ?? 3401);
 const API_URL = `http://127.0.0.1:${API_PORT}`;

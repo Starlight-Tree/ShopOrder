@@ -5,12 +5,10 @@
 ## 流し方（Go のテスト。2026-11-26 に Python から移した）
 
 評価は、API を通す点で、アプリの Go のテスト（`backend/`）の一部になった。`backend/eval_test.go` に、golden set・評価器・安全の評価が入っている。
-使い捨ての Postgres 17 を起動して、管理用の URL を `TEST_DATABASE_URL` に渡す（`backend/` のテストと同じ。無いと、DB の評価はスキップされる）。
+開発コンテナの中で、`scripts/with-test-services.sh` を通して流す（`backend/` のテストと同じ。使い捨ての Postgres 17 を、流している間だけ動かし、接続先を `TEST_DATABASE_URL` で渡す。通さないと、DB の評価はスキップされる）。
 
 ```bash
-docker run -d --name shoporder-pg-eval -p 127.0.0.1:55499:5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17   # ポートは空いているもの
-cd backend && TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:55499/postgres go test -run 'TestEval|TestEvaluators' -count=1 ./...
-docker stop shoporder-pg-eval   # 終わったら止める
+cd backend && ../scripts/with-test-services.sh go test -run 'TestEval|TestEvaluators' -count=1 ./...
 ```
 
 評価は、テストごとに、テンプレートの DB（マイグレーション + seed）を複製した DB を作り、同じプロセスの中で API（`httptest`）を本番と同じ経路（SSE）で呼ぶ。**CI の backend ジョブに含まれる**（`go test ./...` に入っているため）。

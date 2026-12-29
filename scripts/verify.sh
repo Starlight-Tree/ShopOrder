@@ -16,9 +16,10 @@
 #   - actionlint・zizmor（ワークフローの検査）は、まだ入れていない。
 #
 # 環境変数:
-#   TEST_DATABASE_URL  backend・e2e に必須（使い捨ての Postgres 17。DROP DATABASE IF EXISTS → CREATE をするので、テスト用のサーバーに向ける）。
-#                      ホストが localhost / 127.0.0.1 / ::1 でなければ流さない。使い捨てのサーバーなら、
-#                      VERIFY_ALLOW_REMOTE_DB にそのホスト名を入れる（完全一致。開発コンテナは test-db。1 などの「全部許す」値は効かない）
+#   TEST_DATABASE_URL  backend・e2e が使う、使い捨ての Postgres 17（DROP DATABASE IF EXISTS → CREATE をするので、テスト用のサーバーに向ける）。
+#                      開発コンテナでは、渡さなくてよい（scripts/with-test-services.sh を通して流し直し、この検査の間だけ DB を動かす）。
+#                      渡すときは、ホストが localhost / 127.0.0.1 / ::1 でなければ流さない。使い捨てのサーバーなら、
+#                      VERIFY_ALLOW_REMOTE_DB にそのホスト名を入れる（完全一致。1 などの「全部許す」値は効かない）
 #   GO                 go の実行ファイル（既定は PATH の go）
 #
 # 段は、いつも順に流す。frontend と e2e は同じ frontend/.next にビルドするので、同時には流せない（別の端末で流していたら、frontend/scripts/next-lock.mjs が断る）。
@@ -39,6 +40,12 @@ for a in "$@"; do
 done
 [[ ${#groups[@]} -gt 0 ]] || groups=(all)
 wants() { local g; for g in "${groups[@]}"; do [[ "$g" == all || "$g" == "$1" ]] && return 0; done; return 1; }
+
+# DB を使う段は、テスト用の DB をこの検査の間だけ動かす入口（scripts/with-test-services.sh）を通して、流し直す。
+# 接続先が渡されているときと、Postgres のサーバーが無いところ（ホスト）では、流し直さない。
+if { wants backend || wants e2e; } && [[ -z "${TEST_DATABASE_URL:-}" && -x /usr/lib/postgresql/17/bin/initdb ]]; then
+  exec scripts/with-test-services.sh scripts/verify.sh "$@"
+fi
 
 # 空の配列で初期化する（`declare -a` だけだと、bash 5.2 で `${#failed[@]}` が set -u に引っかかる）
 passed=() failed=() skipped=()

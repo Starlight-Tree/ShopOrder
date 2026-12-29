@@ -32,10 +32,10 @@ Develop in the dev container (`.devcontainer/`; steps: [docs/development.md](doc
 |---|---|
 | Start (in the dev container) | `scripts/dev.sh`. UI <http://localhost:3400>, API health <http://localhost:8400/health>. Runs the API, the worker and the UI as processes (Ctrl+C stops all). Applies pending migrations on every start; seeds only an empty DB. Restart it after changing Go code |
 | Per-service containers (on the host; README quick start) | `docker compose up -d db` → `docker compose run --rm migrate` → `docker compose run --rm seed` → `docker compose up -d --build`. UI <http://localhost:3410>, API health <http://localhost:8410/health>. Not used for development |
-| Backend tests | `cd backend && TEST_DATABASE_URL=<throwaway Postgres URL> go test -race -count=1 ./...` (Go 1.26 or later). **Without `TEST_DATABASE_URL` the DB tests are skipped.** Includes the chat evals and the replay of the old Python responses |
+| Backend tests | In the dev container: `cd backend && ../scripts/with-test-services.sh go test -race -count=1 ./...`. The wrapper runs a throwaway Postgres only while the command runs. **Without it the DB tests are skipped.** Includes the chat evals and the replay of the old Python responses |
 | Backend tools | In the dev container: `cd backend && go run . migrate [--status]\|seed\|analytics-build` (`seed` needs `DEMO_DATA=allow`). On the host: `docker compose run --rm migrate\|seed` |
 | Frontend checks | `cd frontend && npm ci && npm test && npm run build && npm run typecheck` (`typecheck` after `build`) |
-| E2E (real browser) | In the dev container: `cd frontend && npm run test:e2e`. Recreates its own DB on the throwaway `test-db` and starts the API (8401) and UI (3401). `.devcontainer/install-playwright.sh` installs Chromium when the container is created |
+| E2E (real browser) | In the dev container: `cd frontend && ../scripts/with-test-services.sh npm run test:e2e`. Creates its own DB on the throwaway Postgres and starts the API (8401) and UI (3401). `.devcontainer/install-playwright.sh` installs Chromium when the container is created |
 | All checks | `scripts/verify.sh [backend\|frontend\|e2e\|lint\|all]`. Close to CI, not identical (differences: top of the script). Stages that cannot run are reported as 「未実行」 |
 | Version consistency | `scripts/check-versions.sh` (Go and Node 24 agree across files) |
 | Registered-term check | `scripts/check-sensitive-terms.sh [A..B]` (the terms are in the untracked `.git/sensitive-terms`; never display them) |

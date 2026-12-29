@@ -1,12 +1,12 @@
 {
 	"name": "ShopOrder",
-	// Compose ベース。開発コンテナ（dev）と、開発用の DB（db）・テスト用の DB（test-db）を、同じ Compose のプロジェクト shoporder に置く。
+	// Compose ベース。開発コンテナ（dev）と、開発用の DB（db）を、同じ Compose のプロジェクト shoporder に置く。
 	// アプリ（API・worker・画面）は、dev の中のプロセスとして scripts/dev.sh が起動する（画面 3400・API 8400。docs/development.md の「開発コンテナ」）。
-	// 定義は ../docker-compose.yml（db と、README の「Quick start」用の api・worker・frontend）と ./docker-compose.yml（dev と test-db。ここだけ）。
+	// 定義は ../docker-compose.yml（db と、README の「Quick start」用の api・worker・frontend）と ./docker-compose.yml（dev。ここだけ）。
 	"dockerComposeFile": ["../docker-compose.yml", "docker-compose.yml"],
 	"service": "dev",
-	// 開発コンテナを開いたときに一緒に起動するのは、DB だけ（db・test-db）。ルートの api・worker・frontend（3410・8410）は起動しない。
-	"runServices": ["db", "test-db"],
+	// 開発コンテナを開いたときに一緒に起動するのは、開発用の DB（db）だけ。テスト用の DB は、scripts/with-test-services.sh がテストの間だけ動かす。ルートの api・worker・frontend（3410・8410）は起動しない。
+	"runServices": ["db"],
 	"workspaceFolder": "/workspaces/ShopOrder",
 	"remoteUser": "vscode",
 	// ウィンドウを閉じると、まとめて止める（down ではない。コンテナも pg-data も残る）。
@@ -21,7 +21,7 @@
 		"ghcr.io/devcontainers/features/python:1": { "version": "3.13", "installTools": false },
 		"ghcr.io/devcontainers/features/go:1": { "version": "1.26.10" }
 	},
-	// 環境変数（DATABASE_URL・TEST_DATABASE_URL など）は ./docker-compose.yml の dev の environment に置く
+	// 環境変数（DATABASE_URL など）は ./docker-compose.yml の dev の environment に置く
 	// （Compose ベースでは containerEnv が効かないため。ここには置かない）。
 	// 専用ボリュームは、新規作成直後は root 所有になりうるので、vscode が書けるようにする。
 	"postCreateCommand": {
