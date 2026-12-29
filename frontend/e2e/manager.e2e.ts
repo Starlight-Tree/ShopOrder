@@ -164,7 +164,7 @@ test.describe('ライト・デスクトップ', () => {
     expect(await cohort.getByRole('row').count()).toBeGreaterThan(2);
     await expect(page.getByText('人数のセルは、5 人未満のとき出しません')).toBeVisible();
     const rfmCells = await rfm.getByRole('cell').allInnerTexts();
-    expect(rfmCells.some((t) => t.includes('5 人未満')), '伏せられたセルが 1 つはある（ダミーの顧客の分布）').toBe(true);
+    // 伏せるセルが出るかは、ダミーデータを作った日で変わる。伏せる動きは backend/unit_test.go と panels.test.tsx で確かめる
     expect(rfmCells.filter((t) => /^[1-4] 人$/.test(t.trim())), 'RFM に 1〜4 人の数字が出ない').toEqual([]);
     // コホート: 経過月ごとの「割合（人数）」と、初回月の人数の列にも、1〜4 人の数字が出ない
     const cohortCells = [...(await cohort.getByRole('cell').allInnerTexts()), ...(await cohort.getByRole('rowheader').allInnerTexts())];
