@@ -30,7 +30,7 @@ Develop in the dev container (`.devcontainer/`; steps: [docs/development.md](doc
 
 | Purpose | Command |
 |---|---|
-| Start (in the dev container) | `scripts/dev.sh`. UI <http://localhost:3400>, API health <http://localhost:8400/health>. Runs the API, the worker and the UI as processes (Ctrl+C stops all). Applies pending migrations on every start; seeds only an empty DB. Restart it after changing Go code |
+| Start (in the dev container) | `scripts/dev.sh watch`. UI <http://localhost:3400>, API health <http://localhost:8400/health>. Runs the API, the worker and the UI as processes (Ctrl+C stops all). Applies pending migrations on every start; seeds only an empty DB. With `watch`, saving Go code rebuilds and swaps the API and the worker; restart after adding a migration |
 | Per-service containers (on the host; README quick start) | `docker compose up -d db` → `docker compose run --rm migrate` → `docker compose run --rm seed` → `docker compose up -d --build`. UI <http://localhost:3410>, API health <http://localhost:8410/health>. Not used for development |
 | Backend tests | In the dev container: `cd backend && ../scripts/with-test-services.sh go test -race -count=1 ./...`. The wrapper runs a throwaway Postgres only while the command runs. **Without it the DB tests are skipped.** Includes the chat evals and the replay of the old Python responses |
 | Backend tools | In the dev container: `cd backend && go run . migrate [--status]\|seed\|analytics-build` (`seed` needs `DEMO_DATA=allow`). On the host: `docker compose run --rm migrate\|seed` |

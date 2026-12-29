@@ -39,12 +39,12 @@ Python 時代の `shoporder-dev-venv` は、Go への置き換えで使わなく
 **アプリの起動（コンテナの中）**
 
 ```bash
-scripts/dev.sh    # 画面 http://localhost:3400、API の死活確認 http://localhost:8400/health。止めるときは Ctrl+C
+scripts/dev.sh watch    # 画面 http://localhost:3400、API の死活確認 http://localhost:8400/health。止めるときは Ctrl+C
 ```
 
 - API をビルドし、未適用のマイグレーションを流してから、API（8400）・worker・画面（`next dev`。3400）を起動する。どれか 1 つが止まると、残りも止めて終わる。
 - ダミーデータ（`seed`）は、DB が空（店が 1 件も無い）のときだけ入れる。データのある DB には流さない（`seed` は、流すたびにスタッフのパスワード・価格・レシピを既定に書き直すため）。入れ直しは、下の「ダミーデータ」。
-- Go を直したら、止めて起動し直す（保存で入れ替える仕組みは無い）。画面は、保存すると `next dev` が反映する。
+- ふだんは `watch` を付ける。Go を保存すると、Air（`scripts/air.toml`）がビルドして API と worker を入れ替える。ビルドに失敗したら、前の版で動く。`watch` を付けないときは、Go を直したら起動し直す。マイグレーションを足したときは、どちらも起動し直す。画面は、どちらも保存すると `next dev` が反映する。
 - ポートは、開発コンテナの定義（`.devcontainer/docker-compose.yml`）が、ホストの `127.0.0.1` に同じ番号で出す。ホストのブラウザーから `localhost:3400` で開く。
 - 設定は、開発コンテナの環境変数で渡す（同じ定義の `dev` の `environment`）。`DATABASE_URL` と、`.env` で変えられる値（`DELIVERY_MOCK_AUTOPILOT` など。ルートの `docker-compose.yml` と同じ名前・同じ既定）が入る。固定の値（`APP_ENV=development`・`AUTH_MODE=dev` など）は、`scripts/dev.sh` がプロセスごとに渡す。ホストの `.env` を変えたら、開発コンテナを作り直す（環境変数は、作り直すまで変わらない）。
 - `.env` で変えた値は、開発コンテナの中で流すテストと E2E のプロセスにも届く（テストが自分で消す・上書きするもの以外）。`.env` が空なら、既定のままなので差は出ない。

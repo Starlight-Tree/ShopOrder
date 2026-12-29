@@ -39,7 +39,7 @@ ShopOrder の API（FastAPI + psycopg3）を Go に置き換えた記録。Go �
 | `python -m app.worker` | `api worker`（Compose の `worker`） |
 | `python -m app.analytics_build [--all\|--from …\|--rekey]` | `api analytics-build [--all\|--from …\|--rekey]` |
 | `python -m tests.e2e_server` | `api e2e-server`（`go run . e2e-server`） |
-| `uvicorn --reload`（ファイルを変えると反映） | 無い。`docker compose up -d --build api` |
+| `uvicorn --reload`（ファイルを変えると反映） | 開発コンテナの `scripts/dev.sh watch`。サービスごとのコンテナでは `docker compose up -d --build api` |
 | `http://localhost:8400/docs`（FastAPI の自動文書） | 無い。`/health` だけ。経路の一覧は [api.md](api.md) |
 | `pytest`（backend 全体・`evals/`） | `go test -race -count=1 ./...`（`docs/development.md` の「テスト」） |
 
