@@ -30,10 +30,10 @@ Develop in the dev container (`.devcontainer/`; steps: [docs/development.md](doc
 
 | Purpose | Command |
 |---|---|
-| Start (on the host) | `docker compose up -d --build`. UI <http://localhost:3400>, API health <http://localhost:8400/health>. Runs neither migrations nor the seed |
-| First start (empty DB) | `docker compose up -d db` → `docker compose run --rm migrate` → `docker compose run --rm seed` → `docker compose up -d --build` |
+| Start (in the dev container) | `scripts/dev.sh`. UI <http://localhost:3400>, API health <http://localhost:8400/health>. Runs the API, the worker and the UI as processes (Ctrl+C stops all). Applies pending migrations on every start; seeds only an empty DB. Restart it after changing Go code |
+| Per-service containers (on the host; README quick start) | `docker compose up -d db` → `docker compose run --rm migrate` → `docker compose run --rm seed` → `docker compose up -d --build`. UI <http://localhost:3410>, API health <http://localhost:8410/health>. Not used for development |
 | Backend tests | `cd backend && TEST_DATABASE_URL=<throwaway Postgres URL> go test -race -count=1 ./...` (Go 1.26 or later). **Without `TEST_DATABASE_URL` the DB tests are skipped.** Includes the chat evals and the replay of the old Python responses |
-| Backend tools | `docker compose run --rm migrate\|seed`; analytics aggregation: `api analytics-build` |
+| Backend tools | In the dev container: `cd backend && go run . migrate [--status]\|seed\|analytics-build` (`seed` needs `DEMO_DATA=allow`). On the host: `docker compose run --rm migrate\|seed` |
 | Frontend checks | `cd frontend && npm ci && npm test && npm run build && npm run typecheck` (`typecheck` after `build`) |
 | E2E (real browser) | In the dev container: `cd frontend && npm run test:e2e`. Recreates its own DB on the throwaway `test-db` and starts the API (8401) and UI (3401). `.devcontainer/install-playwright.sh` installs Chromium when the container is created |
 | All checks | `scripts/verify.sh [backend\|frontend\|e2e\|lint\|all]`. Close to CI, not identical (differences: top of the script). Stages that cannot run are reported as 「未実行」 |
@@ -47,7 +47,7 @@ Develop in the dev container (`.devcontainer/`; steps: [docs/development.md](doc
 | `backend/` | API (Go), migrations (`migrations/`), seed, admin tools (subcommands of the same `api` binary), tests, chat evals | Go 1.26.10 |
 | `frontend/` | UI (Next.js). The API is called from the UI's server side | Node 24 |
 | `docs/` | Requirements, design, setting (`world.md`), decisions (`decisions/`) | |
-| `scripts/` | verify, check-versions, check-sensitive-terms | |
+| `scripts/` | dev (starts the app in the dev container), verify, check-versions, check-sensitive-terms | |
 | `.claude/` | Settings, hooks, rules, agents, skills | |
 
 Version sources: `backend/go.mod` (Go 1.26.10) and `.node-version` (24). `scripts/check-versions.sh` checks the other files against them.
@@ -60,11 +60,11 @@ Version sources: `backend/go.mod` (Go 1.26.10) and `.node-version` (24). `script
 - Payment, delivery, notification and LLM providers default to mocks. Switch to a real one only after approval, by environment variable ([ADR 0005](docs/decisions/0005-mock-first-providers.md)). Real APIs, billing and external writes need approval first: state the item count, number of calls and estimated cost.
 - Never read `.env`, `backups/` or `.git/sensitive-terms`. Never display, log or commit their values. Addresses, phone numbers, order contents and chat text are personal data: never log them.
 - Seed dummy data only in dev or test environments, with `DEMO_DATA=allow`. Never point it at a production DB.
-- Migrations: only add numbered SQL files. Never edit an applied file (its sha256 is recorded; a change stops the run). Never add `DROP` or `TRUNCATE`. Back up the DB before applying.
+- Migrations: only add numbered SQL files. Never edit an applied file (its sha256 is recorded; a change stops the run). Never add `DROP` or `TRUNCATE`. Back up the DB before applying: `scripts/dev.sh` applies pending migrations on start, so after adding one, back up on the host before starting it.
 - Never edit `backend/go.sum` by hand; regenerate it with `go mod tidy`. Ask before adding a dependency.
 - Money and quantities are integers. Inventory is an append-only ledger plus a balance; stock is reserved at order confirmation with a conditional UPDATE ([ADR 0004](docs/decisions/0004-inventory-ledger-and-reservation.md)).
 - Error bodies are fixed strings. Never put exception text or server paths in an API response.
-- Ports are 3400 (UI) and 8400 (API), so the app can run alongside JobNavi (3200/8200) and DocuNavi (3000). Do not change them. E2E uses 3401 (UI) and 8401 (API).
+- Ports are 3400 (UI) and 8400 (API) for `scripts/dev.sh`, so the app can run alongside JobNavi (3200/8200) and DocuNavi (3000). Do not change them. The per-service containers in `docker-compose.yml` use 3410 (UI) and 8410 (API). E2E uses 3401 (UI) and 8401 (API).
 - After a change, run the tests for what you touched before reporting. Never report something unverified as verified.
 
 ## Operations that need approval
