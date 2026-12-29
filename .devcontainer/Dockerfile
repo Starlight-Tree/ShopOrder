@@ -1,9 +1,10 @@
 # 開発コンテナのイメージ。Docker の CLI と Compose（docker compose のプラグイン）、psql、curl・ca-certificates を足す。
 # Python・Node・Go は devcontainer.json の features が入れる。git・sudo は、ベースのイメージにある。
 # ログイン情報はイメージに含めない（Claude Code は専用の名前付きボリューム。.devcontainer/docker-compose.yml）。
-# Debian 13 のパッケージで、ソケットもデーモンも含まない。接続先は DOCKER_HOST（./docker-compose.yml）のプロキシだけ。
+# Docker の CLI は Debian 13 のパッケージで、ソケットもデーモンも含まない。dev は Docker に繋がない（ホストのソケットも、プロキシも渡さない）。
+# 使うのは、デーモンの要らない `docker compose config`（scripts/verify.sh の lint 段。Compose の構文の検査）だけ。
 # Docker-outside-of-Docker の feature は使わない（ホストのソケットを dev にマウントするため）。
-# postgresql-client は、test-db（Postgres 17）を覗くための psql。
+# postgresql-client は、db・test-db（Postgres 17）を覗くための psql。scripts/dev.sh も、DB が空かどうかを psql で見る。
 FROM mcr.microsoft.com/devcontainers/base:trixie@sha256:41ff7ce12ec45f2704f27a6e091831186ad922ec8112e6339425bfefdf5a70f9
 
 RUN export DEBIAN_FRONTEND=noninteractive \

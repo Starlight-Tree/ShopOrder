@@ -39,7 +39,7 @@
 | チャットの画面 | `ai` + `@ai-sdk/react` の `useChat`（UI message stream） | DocuNavi と同じ |
 | チャットのバックエンド | 素の Go のループ（`backend/chat_agent.go`。LangGraph・langchain は使わない）。ガードは DocuNavi の `guardrails.py` を写した（`backend/chat_guardrails.go`） | 短い 1 ターンで終わるので、状態の保存・再開が要らない（[chat.md](chat.md)「構成」）。LLM は `ChatModel` の裏 |
 | テスト | go test（使い捨て Postgres。旧 Python の応答の再生を含む）、Vitest、Playwright（E2E。開発コンテナと CI で流す。[development.md](development.md)） | JobNavi と同じ |
-| 開発環境 | Docker Compose（db・api・frontend・worker。道具は `profile: tools`）、devcontainer、Node 24・Go 1.26 | JobNavi と同じ。ポートは 3400 / 8400 |
+| 開発環境 | devcontainer の中で、API・worker・画面をプロセスとして動かす（`scripts/dev.sh`。ポートは 3400 / 8400）。DB だけ別のコンテナ。サービスごとのコンテナの Docker Compose（db・api・frontend・worker。道具は `profile: tools`。ポートは 3410 / 8410）は、README のクイックスタート用。Node 24・Go 1.26 | 2026-12-29 に、StoreChat と同じ形に替えた（ユーザーの決定。手順は [development.md](development.md)「開発コンテナ」）。それまでは JobNavi と同じ、サービスごとのコンテナ |
 | CI | GitHub Actions（外部 API を呼ばない。デプロイを含まない） | JobNavi と同じ |
 | 秘密 | 環境変数。Git 管理外の `.env`。Infisical は本番を決めるときに決める | 開発は秘密が要らない（模擬） |
 

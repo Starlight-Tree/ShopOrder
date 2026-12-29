@@ -1,4 +1,5 @@
-# 開発コンテナ（dev）とテスト用の DB（test-db）の定義。devcontainer.json の dockerComposeFile が、../docker-compose.yml（db・api・worker・frontend）に重ねて読む。
+# 開発コンテナ（dev）とテスト用の DB（test-db）の定義。devcontainer.json の dockerComposeFile が、../docker-compose.yml（db と、サービスごとのコンテナの api・worker・frontend）に重ねて読む。
+# 開発では、アプリ（API・worker・画面）を dev の中のプロセスとして動かす（scripts/dev.sh。画面 3400・API 8400）。別のコンテナにするのは、db と test-db だけ。
 # ホストの `docker compose up`（ルートの docker-compose.yml だけ）には、dev も test-db も含まれない。
 # 相対パスは、最初のファイル（../docker-compose.yml）のあるリポジトリ直下が基準（このファイルの場所ではない）。
 services:
@@ -13,13 +14,20 @@ services:
     init: true
     command: sleep infinity
     depends_on:
+      db:
+        condition: service_healthy
       test-db:
         condition: service_healthy
+    # ホストのブラウザーから開くポート。scripts/dev.sh が、dev の中で同じ番号で待ち受ける。127.0.0.1 にだけ出す。
+    # ルートの docker-compose.yml の frontend・api（3410・8410）とは、重ならない番号。
+    ports:
+      - "127.0.0.1:3400:3400"
+      - "127.0.0.1:8400:8400"
     volumes:
       - .:/workspaces/ShopOrder:cached
       # 上のワークスペースは書き込み可。そのままだと、dev の中のコード（依存の導入スクリプトや、注入された指示に従う Claude）が、
       # ホストで承認なしに動くファイルを書き換えられる。次を :ro で重ねて、dev からは読み取り専用にする。変更はホストで行う。
-      #   .devcontainer : initializeCommand（ホストで実行）と、docker-proxy の許可リスト
+      #   .devcontainer : initializeCommand（ホストで実行）と、dev の定義（マウント・ネットワーク・ホストへ出すポート）
       #   .git/hooks    : ホストの git が実行する
       #   .git/config   : ホストの git が読む（core.hooksPath などで、実行するものを変えられる）
       #   .claude       : ホストの Claude Code が読む（settings.local.json の追加も防ぐ）。handoff（引き継ぎの作業物）だけ書き込み可
@@ -33,6 +41,7 @@ services:
       - ./.claude:/workspaces/ShopOrder/.claude:ro
       - ./.claude/handoff:/workspaces/ShopOrder/.claude/handoff
       # 秘密（.env）は、空のファイルを上に重ねて、dev から見えなくする（個人情報を含みうる backups/ は、下の tmpfs で同じようにする）。
+      # dev に届くのは、下の environment に名前を書いた値だけ（.env のファイルそのものは見せない）。
       # ホストに .env が無いと、重ねる場所として、空の .env がホストに作られる（Git の管理外。Compose の動きは変わらない）。
       # ホストで .env を作り直したら、dev を再起動する（重ねたものが外れることがある）。どちらも、試して確かめてはいない（重ねが付くことは、2026-12-25 に確かめた）。
       - /dev/null:/workspaces/ShopOrder/.env:ro
@@ -50,22 +59,40 @@ services:
     environment:
       TZ: Asia/Tokyo
       CLAUDE_CONFIG_DIR: /home/vscode/.claude
-      # 読み取りが中心のプロキシ（.devcontainer/docker-proxy/compose.yml）。shoporder-dev の中でだけ引ける名前。
-      # ホストのソケットは、この dev にはマウントしない。
-      DOCKER_HOST: tcp://shoporder-docker-proxy:2375
+      # Docker には繋がない（ホストのソケットも、プロキシも渡さない。DOCKER_HOST は置かない）。Docker の操作は、ホストで行う。
+      #
+      # 開発用の DB（db）。scripts/dev.sh の migrate・seed・API・worker が使う。ルートの docker-compose.yml の DATABASE_URL と同じ形
+      # （パスワードは、ホストの .env の LOCAL_DB_PASSWORD。無ければ既定）。dev を開発用の DB に届かせることは、2026-12-29 にユーザーが決めた。
+      DATABASE_URL: "postgresql://shoporder:${LOCAL_DB_PASSWORD:-oasis-local}@db:5432/shoporder"
+      # アプリの設定のうち、.env で変えられるもの。ルートの docker-compose.yml の api・worker・frontend と、同じ名前・同じ既定で渡す。
+      # 固定の値（APP_ENV・AUTH_MODE・ORDER_HOURS_CHECK・DB_ROLE・CORS_ORIGINS・TRUSTED_PROXY_HOPS・PORT・API_BASE_URL）は、ここに置かない。
+      # scripts/dev.sh が、プロセスごとに渡す（dev の全体に置くと、中で流すテストと E2E にも届くため）。
+      PAYMENT_PROVIDER: "${PAYMENT_PROVIDER:-mock}"
+      DELIVERY_PROVIDER: "${DELIVERY_PROVIDER:-mock}"
+      DELIVERY_MOCK_AUTOPILOT: "${DELIVERY_MOCK_AUTOPILOT:-off}"
+      DELIVERY_MOCK_STEP_SECONDS: "${DELIVERY_MOCK_STEP_SECONDS:-30}"
+      NOTIFIER: "${NOTIFIER:-inapp}"
+      CHAT_MODEL: "${CHAT_MODEL:-mock}"
+      CHAT_RETENTION_DAYS: "${CHAT_RETENTION_DAYS:-30}"
+      CONTACT_RETENTION_DAYS: "${CONTACT_RETENTION_DAYS:-30}"
+      LOCAL_UTC_OFFSET_HOURS: "${LOCAL_UTC_OFFSET_HOURS:-9}"
+      RECONCILE_HOUR: "${RECONCILE_HOUR:-3}"
+      IDEMPOTENCY_SWEEP: "${IDEMPOTENCY_SWEEP:-off}"
       # バックエンドのテスト用。開発用の DB（db）ではなく、使い捨ての test-db を指す（テストは DROP DATABASE IF EXISTS → CREATE をする）。
-      # dev は backend-net に繋がないので、開発用の DB には届かない。scripts/verify.sh は localhost 以外のホストを既定で拒否するため、
-      # 許すホスト名（完全一致）として test-db だけを置く（1 のような「全部許す」値は効かない）。テスト側も、DB を消す前に
-      # backend/guards.go が、ホスト（test-db・localhost のみ）と DB 名（shop_order_*）を完全一致で検査する。
-      # dev に別のネットワークを足すときは、この前提を見直す。
+      # dev は開発用の DB にも届く。テストが開発用の DB を作り直さない守りは、次の 2 つ（どちらも完全一致）。
+      #   - scripts/verify.sh は、TEST_DATABASE_URL のホストが localhost か、VERIFY_ALLOW_REMOTE_DB でなければ流さない
+      #     （許すホスト名は test-db だけを置く。1 のような「全部許す」値は効かない）。
+      #   - backend/guards.go は、DB を消す前に、ホスト（test-db・localhost のみ）と DB 名（shop_order_*）を検査する。
+      #     開発用の DB は、ホスト名 db・DB 名 shoporder で、どちらにも当たらない。
+      # VERIFY_ALLOW_REMOTE_DB と guards.go の許可に、db を足さない。テストの接続先に DATABASE_URL を使わない。
       TEST_DATABASE_URL: postgresql://postgres@test-db:5432/postgres
       VERIFY_ALLOW_REMOTE_DB: "test-db"
-    # shoporder-dev（プロキシとの通信用。外へも出られる）と shoporder-test（test-db 用。外へ出られない）だけに繋ぐ。
-    # frontend-net・backend-net には繋がない（api と開発用の db に、開発コンテナから直接届かないようにするため）。
-    # ただし、api と画面は、ホストの公開ポート経由（host.docker.internal:8400・3400）で dev から届く（2026-11-21 に 8400 の /health で実測）。
-    # 開発用の db はポートを公開していないので、この経路でも届かない。
+    # dev-net（外へ出る普通の bridge。npm・Go のモジュール・Claude Code。ホストへ出すポートも、ここを通る）、
+    # backend-net（開発用の db。ルートの docker-compose.yml の、外へ出られないネットワーク）、test-net（test-db 用。外へ出られない）に繋ぐ。
+    # frontend-net には繋がない（サービスごとのコンテナの api・frontend 用）。
     networks:
       - dev-net
+      - backend-net
       - test-net
 
   # バックエンドのテスト用の、使い捨ての Postgres 17。データは tmpfs（止めると消える）。認証は trust だが、test-net（internal）の外には出ない。
@@ -91,10 +118,8 @@ services:
     restart: unless-stopped
 
 networks:
-  # .devcontainer/docker-proxy/compose.yml が作る（devcontainer.json の initializeCommand が先に起動する）。
+  # dev が外へ出るための、普通の bridge。Compose が shoporder_dev-net の名前で作る。
   dev-net:
-    name: shoporder-dev
-    external: true
   # dev と test-db だけが繋がる。internal: 外へも、ホストへも出られない。
   test-net:
     name: shoporder-test

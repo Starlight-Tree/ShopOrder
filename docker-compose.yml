@@ -1,14 +1,16 @@
-# ShopOrder のローカル開発用（Postgres 17 + Go の API + Next.js）。
+# ShopOrder を、サービスごとのコンテナで動かす定義（Postgres 17 + Go の API + worker + Next.js）。README の「Quick start」が使う。
+# ふだんの開発は、開発コンテナの中の scripts/dev.sh で動かす（画面 3400・API 8400。この定義から使うのは db だけ。docs/development.md の「開発コンテナ」）。
 #   docker compose up -d --build    # 起動（マイグレーションもダミーデータも流さない）
 #   初めての環境は、先に README の「Quick start」の手順（db → migrate → seed）を実行する
-#   http://localhost:3400            # 画面
-#   http://localhost:8400/health     # API の死活確認（FastAPI の /docs は、Go への置き換えで無くなった。経路は docs/api.md）
-# 他のローカルのサービス（JobNavi 3200/8200、DocuNavi 3000）と同時に動かせるよう、ポートは 3400 / 8400 にしてある。変えない。
+#   http://localhost:3410            # 画面
+#   http://localhost:8410/health     # API の死活確認（FastAPI の /docs は、Go への置き換えで無くなった。経路は docs/api.md）
+# ホストに出すポートは 3410 / 8410。開発コンテナの scripts/dev.sh（3400 / 8400）と重ならないよう、10 ずらしてある（同じ db を使う）。
 # イメージはダイジェストまで固定する（タグの中身が変わっても、同じものを使う）。上げ方は docs/development.md の「イメージの版」。
 name: shoporder
 
 services:
   # 店・注文などのデータ。ホストにポートを公開せず、internal の backend-net（外へも出られない）にだけ置く。
+  # 開発コンテナ（.devcontainer/docker-compose.yml の dev）も、backend-net に繋いで、この db を使う。
   db:
     image: postgres:17@sha256:b8faeff7712663c2773a190181e1246e37e364b887611c04658c28b44e2408fe
     container_name: shoporder-db
@@ -79,7 +81,7 @@ services:
       DATABASE_URL: *database_url
       # 台帳を書き換えられない DB ロール（マイグレーション 0012 が作る）に切り替えて動く。0012 を適用していない DB には接続できない（先に migrate）
       DB_ROLE: &app_role shop_order_app
-      CORS_ORIGINS: "http://localhost:3400"
+      CORS_ORIGINS: "http://localhost:3410"
       # 差し替え口。既定はすべて模擬（docs/decisions/0005）。本物への切り替えは、承認を得てから .env（Git 管理外）に書く
       PAYMENT_PROVIDER: "${PAYMENT_PROVIDER:-mock}"
       DELIVERY_PROVIDER: "${DELIVERY_PROVIDER:-mock}"
@@ -102,7 +104,7 @@ services:
       # ログインの制限で数える接続元（IP）を、X-Forwarded-For の右から何番目で決めるか。1 = 画面（Next.js）が渡す値。ヘッダーの無い直接の呼び出しは、接続元のアドレス
       TRUSTED_PROXY_HOPS: "1"
     ports:
-      - "127.0.0.1:8400:8000"
+      - "127.0.0.1:8410:8000"
     depends_on:
       db:
         condition: service_healthy
@@ -167,7 +169,7 @@ services:
       - frontend_node_modules:/app/node_modules
       - frontend_next_cache:/app/.next
     ports:
-      - "127.0.0.1:3400:3000"
+      - "127.0.0.1:3410:3000"
     depends_on:
       api:
         condition: service_healthy
@@ -183,7 +185,7 @@ services:
     restart: unless-stopped
 
 # frontend-net: frontend と api（frontend は npm ci で外へ出る）。
-# backend-net: db と、api・道具（migrate・seed）。internal なので、db は外へ出られず、ホストからも届かない。
+# backend-net: db と、api・worker・道具（migrate・seed）、開発コンテナ（dev）。internal なので、db は外へ出られず、ホストからも届かない。
 networks:
   frontend-net:
   backend-net:

@@ -1,20 +1,19 @@
 {
 	"name": "ShopOrder",
-	// Compose ベース。開発コンテナ（dev）と、アプリの db・api・worker・frontend を、同じ Compose のプロジェクト shoporder に置く。
-	// seed・migrate は「道具」（profile: tools）なので自動では起動しない（README の「Quick start」。ホストで流す）。
-	// 定義は ../docker-compose.yml（アプリ。ホストの `docker compose up` と共通）と ./docker-compose.yml（dev と test-db。ここだけ）。
+	// Compose ベース。開発コンテナ（dev）と、開発用の DB（db）・テスト用の DB（test-db）を、同じ Compose のプロジェクト shoporder に置く。
+	// アプリ（API・worker・画面）は、dev の中のプロセスとして scripts/dev.sh が起動する（画面 3400・API 8400。docs/development.md の「開発コンテナ」）。
+	// 定義は ../docker-compose.yml（db と、README の「Quick start」用の api・worker・frontend）と ./docker-compose.yml（dev と test-db。ここだけ）。
 	"dockerComposeFile": ["../docker-compose.yml", "docker-compose.yml"],
 	"service": "dev",
-	// 開発コンテナを開いたときに一緒に起動するのは、テスト用の DB だけ。アプリ（db・api・worker・frontend）は、画面を見るときにホストで `docker compose up -d` する。
-	"runServices": ["test-db"],
+	// 開発コンテナを開いたときに一緒に起動するのは、DB だけ（db・test-db）。ルートの api・worker・frontend（3410・8410）は起動しない。
+	"runServices": ["db", "test-db"],
 	"workspaceFolder": "/workspaces/ShopOrder",
 	"remoteUser": "vscode",
 	// ウィンドウを閉じると、まとめて止める（down ではない。コンテナも pg-data も残る）。
 	"shutdownAction": "stopCompose",
-	// Docker は、ホストのソケットを渡さず、ShopOrder 専用のプロキシ（.devcontainer/docker-proxy/compose.yml）経由にする。
-	// initializeCommand: ホストで、コンテナの作成の前に実行される。専用ボリューム shoporder-claude-config（external。既にあれば何もしない）を作り、
-	// プロキシを起動し、ネットワーク shoporder-dev を作る。
-	"initializeCommand": "docker volume create shoporder-claude-config >/dev/null && docker compose -f .devcontainer/docker-proxy/compose.yml up -d",
+	// dev は Docker に繋がない（ホストのソケットも、プロキシも渡さない）。Docker の操作は、ホストで行う。
+	// initializeCommand: ホストで、コンテナの作成の前に実行される。専用ボリューム shoporder-claude-config（external。既にあれば何もしない）を作る。
+	"initializeCommand": "docker volume create shoporder-claude-config >/dev/null",
 	// Node は .node-version、Go は backend/go.mod と同じ。Python は .claude/hooks（python3 で動くフック）のために残す。
 	// Python の道具（pipx・ruff など）は使わないので入れない。版を固定せずに入れる作りで、pipx 1.22.0 では作成が止まった（2026-12-25）。
 	"features": {
@@ -22,7 +21,7 @@
 		"ghcr.io/devcontainers/features/python:1": { "version": "3.13", "installTools": false },
 		"ghcr.io/devcontainers/features/go:1": { "version": "1.26.10" }
 	},
-	// 環境変数（DOCKER_HOST・TEST_DATABASE_URL など）は ./docker-compose.yml の dev の environment に置く
+	// 環境変数（DATABASE_URL・TEST_DATABASE_URL など）は ./docker-compose.yml の dev の environment に置く
 	// （Compose ベースでは containerEnv が効かないため。ここには置かない）。
 	// 専用ボリュームは、新規作成直後は root 所有になりうるので、vscode が書けるようにする。
 	"postCreateCommand": {
@@ -30,6 +29,7 @@
 		"dependency-volumes": "sudo chown vscode:vscode /workspaces/ShopOrder/frontend/node_modules /workspaces/ShopOrder/frontend/.next",
 		// E2E の Chromium。専用のボリュームに入るので、取得は初回と、版を上げたときだけ。失敗しても、コンテナの作成は続ける。
 		"playwright": "bash .devcontainer/install-playwright.sh || true",
+		// docker は、デーモンの要らない `docker compose config`（scripts/verify.sh の lint 段）のためだけに入れてある
 		"tools": "for t in docker psql python3 go node npm git; do command -v $t >/dev/null || echo missing: $t >&2; done; docker --version; docker compose version"
 	},
 	"customizations": {

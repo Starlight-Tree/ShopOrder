@@ -44,9 +44,9 @@ docker compose run --rm --build seed    # ダミーの店・メニュー・在�
 docker compose up -d --build
 ```
 
-<http://localhost:3400> を開きます（API の死活確認: <http://localhost:8400/health>）。お客様は、開発ではログイン不要です。デモのアカウントはローカル専用で、すべてダミーです。パスワードは `oasis-demo-pass`、店のスタッフ `staff-residential-main@oasis-cafe.example` は <http://localhost:3400/staff/login>、店長 `manager@oasis-cafe.example` は <http://localhost:3400/manager/login> から入ります。
+<http://localhost:3410> を開きます（API の死活確認: <http://localhost:8410/health>）。お客様は、開発ではログイン不要です。デモのアカウントはローカル専用で、すべてダミーです。パスワードは `oasis-demo-pass`、店のスタッフ `staff-residential-main@oasis-cafe.example` は <http://localhost:3410/staff/login>、店長 `manager@oasis-cafe.example` は <http://localhost:3410/manager/login> から入ります。
 
-既にある DB の扱い、店長の画面に出す過去の売上、テスト、開発コンテナは [docs/development.md](docs/development.md) にあります。
+開発は、開発コンテナ（`.devcontainer/`。VS Code の「Reopen in Container」）で行います。中で `scripts/dev.sh` を実行すると、同じ画面が <http://localhost:3400> で動きます。既にある DB の扱い、店長の画面に出す過去の売上、テストは [docs/development.md](docs/development.md) にあります。
 
 ## 仕組み
 
@@ -66,8 +66,8 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    B[ブラウザー] --> F["Next.js<br/>frontend（:3400）"]
-    F -->|"サーバー側から呼ぶ"| A["Go の API<br/>backend（:8400）"]
+    B[ブラウザー] --> F["Next.js<br/>frontend（:3410）"]
+    F -->|"サーバー側から呼ぶ"| A["Go の API<br/>backend（:8410）"]
     A --> DB[("Postgres 17")]
     W["worker<br/>（API と同じ<br/>イメージ）"] --> DB
 ```

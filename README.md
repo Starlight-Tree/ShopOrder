@@ -44,9 +44,9 @@ docker compose run --rm --build seed    # dummy stores, menu, stock and demo sta
 docker compose up -d --build
 ```
 
-Open <http://localhost:3400> (API health: <http://localhost:8400/health>). Customers need no login in development. The demo accounts are local only and all dummy, with the password `oasis-demo-pass`: staff `staff-residential-main@oasis-cafe.example` at <http://localhost:3400/staff/login>, and manager `manager@oasis-cafe.example` at <http://localhost:3400/manager/login>.
+Open <http://localhost:3410> (API health: <http://localhost:8410/health>). Customers need no login in development. The demo accounts are local only and all dummy, with the password `oasis-demo-pass`: staff `staff-residential-main@oasis-cafe.example` at <http://localhost:3410/staff/login>, and manager `manager@oasis-cafe.example` at <http://localhost:3410/manager/login>.
 
-An existing DB, past sales for the manager console, the tests and the dev container are covered in [docs/development.md](docs/development.md).
+Development happens in the dev container (`.devcontainer/`, "Reopen in Container" in VS Code). Inside it, `scripts/dev.sh` serves the same screens at <http://localhost:3400>. An existing DB, past sales for the manager console and the tests are covered in [docs/development.md](docs/development.md).
 
 ## How it works
 
@@ -66,8 +66,8 @@ Confirming an order reserves its stock in the same database transaction, so two 
 
 ```mermaid
 flowchart LR
-    B[Browser] --> F["Next.js<br/>frontend (:3400)"]
-    F -->|"called from the server side"| A["Go API<br/>backend (:8400)"]
+    B[Browser] --> F["Next.js<br/>frontend (:3410)"]
+    F -->|"called from the server side"| A["Go API<br/>backend (:8410)"]
     A --> DB[("Postgres 17")]
     W["worker<br/>(same image as the API)"] --> DB
 ```
