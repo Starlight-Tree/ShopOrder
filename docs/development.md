@@ -1,12 +1,12 @@
 # 開発
 
-入口は [README.md](../README.md)（起動の手順）。ここは、テスト・マイグレーション・ダミーデータ・名前の決まり。数字と状態は、コードを読んで確かめたもの（実行して確かめたものは、そう書く）。2026-11-21 に書き、Go への置き換え（2026-11-26）とその後の変更に合わせて更新している。
+入口は [README.md](../README.md)（クイックスタート。サービスごとのコンテナで動かす）。ここは、開発コンテナでの起動・テスト・マイグレーション・ダミーデータ・名前の決まり。数字と状態は、コードを読んで確かめたもの（実行して確かめたものは、そう書く）。2026-11-21 に書き、Go への置き換え（2026-11-26）とその後の変更に合わせて更新している。
 
 ## 開発コンテナ
 
 コードの変更・テスト・コミットと、アプリの起動（`scripts/dev.sh`）は、開発コンテナ（`.devcontainer/`）のセッションで行う。ホストでやるのは、コンテナの作成・再ビルド、バックアップ、`git worktree`、`.devcontainer/` の編集。
 
-アプリ（API・worker・画面）は、開発コンテナの中のプロセスとして動かす。別のコンテナにするのは、DB だけ（2026-12-29 にユーザーが決めた。それまでは、アプリもサービスごとのコンテナで動かし、開発コンテナからは Docker のプロキシ越しに再起動していた）。
+アプリ（API・worker・画面）は、開発コンテナの中のプロセスとして動かす。別のコンテナにするのは、DB だけ（決めた日と理由は [architecture.md](architecture.md)「スタック」の「開発環境」）。
 
 構成（Compose プロジェクト `shoporder`）:
 
@@ -18,7 +18,7 @@
 
 dev は Docker に繋がない（ホストのソケットも、プロキシも渡さない）。Docker の操作は、ホストで行う。
 
-テスト用の DB は、常に動くコンテナにしない。`scripts/with-test-services.sh <コマンド>` が、dev の中で、使い捨ての Postgres 17 をコマンドの間だけ動かし、接続先（`TEST_DATABASE_URL`）をそのコマンドにだけ渡す（2026-12-29 から。その前は、コンテナ `shoporder-test-db` が動き続けていた）。
+テスト用の DB は、常に動くコンテナにしない。`scripts/with-test-services.sh <コマンド>` が、dev の中で、使い捨ての Postgres 17 をコマンドの間だけ動かし、接続先（`TEST_DATABASE_URL`）をそのコマンドにだけ渡す。
 
 | ボリューム | 中身 |
 |---|---|
@@ -29,14 +29,14 @@ dev は Docker に繋がない（ホストのソケットも、プロキシも�
 
 Python 時代の `shoporder-dev-venv` は、Go への置き換えで使わなくなった。
 
-**初回（ホスト → コンテナ）**
+### 初回（ホスト → コンテナ）
 
 1. VS Code の「Reopen in Container」。`initializeCommand` が、ボリューム `shoporder-claude-config`（無ければ）を作る。`db` も、一緒に起動する。
 2. ボリュームは空で始まる。コンテナ用の `CLAUDE.md`（先頭に `@shared-rules.md`。JobNavi と同じ形）と、ホストの `settings.json` からホスト専用の項目（Chrome のフック・`mcp__claude-in-chrome__*` の拒否）と `modelSettings` を除いた写しだけを置く（認証情報と `.claude.json` は写さない）。そのあと `~/.claude/bin/sync-shared-rules.sh --apply` で共通ルールを入れ、コンテナの中で Claude Code にログインする（ログインは人が行う）。**置かないと、コンテナの中の Claude に、日本語での応答・承認・バックアップの規則が効かない。**
 3. コンテナの中で、1 回だけ: `cd frontend && npm ci`（専用ボリュームに入る。ホストの作業ツリーには書かない）。Go は、開発コンテナの feature が入れる（版は `backend/go.mod`）。
 4. コンテナの中で `scripts/dev.sh`（次の項）。
 
-**アプリの起動（コンテナの中）**
+### アプリの起動（コンテナの中）
 
 ```bash
 scripts/dev.sh watch    # 画面 http://localhost:3400、API の死活確認 http://localhost:8400/health。止めるときは Ctrl+C
@@ -50,13 +50,13 @@ scripts/dev.sh watch    # 画面 http://localhost:3400、API の死活確認 htt
 - `.env` で変えた値は、開発コンテナの中で流すテストと E2E のプロセスにも届く（テストが自分で消す・上書きするもの以外）。`.env` が空なら、既定のままなので差は出ない。
 - 確認: 2026-12-29 に、作り直した開発コンテナの中で `scripts/dev.sh` を起動し、ホストから `curl` で、画面（`http://127.0.0.1:3400/`・`/staff/login`・`/manager/login`）と API（`http://127.0.0.1:8400/health`）が 200 を返すことを確かめた。止まり方は、`scripts/dev.sh` に SIGINT を送ったときと、API だけを止めたときに、3 つとも止まることを確かめた。ブラウザーでの目視と、端末での Ctrl+C は未確認。
 
-**コンテナの中で行う**
+### コンテナの中で行う
 
 - `scripts/verify.sh`: DB を使う段は、自分で `scripts/with-test-services.sh` を通る。`go` が無いと、バックエンドの段は「未実行」（終了コード 2）。フロントは、スクラッチのコピーではなく `cd frontend && npm ci` を直接流す。テスト用の Postgres の `docker run` は要らない。`scripts/dev.sh` を動かしたままでも流せる（テストと E2E は、別の DB と別のポート 3401・8401 を使う。2026-12-29 に確かめたのは `backend` と `lint` の段だけで、`frontend`・`e2e` の段を同時に流すことは未確認）。
 - マイグレーションの状態の確認・ダミーデータの入れ直し・分析の集計（下の「マイグレーション」「ダミーデータ」）。`cd backend && go run . <サブコマンド>` が、開発用の DB（`DATABASE_URL`）に向く。
 - dev は、開発用の DB（ホスト名 `db`・DB 名 `shoporder`）にも届く。テストがこの DB を作り直さない守りは、下の「テスト」（`VERIFY_ALLOW_REMOTE_DB` と `backend/guards.go`）。どちらの許可にも、`db` を足さない。
 
-**ホストで行う**
+### ホストで行う
 
 - `.devcontainer/` の編集と、コンテナの再ビルド・再作成（VS Code の Rebuild か、`devcontainer up --workspace-folder . --remove-existing-container`）。
 - DB のバックアップ（`docker compose exec` での `pg_dump`。下の「マイグレーション」）と、DB のコンテナのログ（`docker logs shoporder-db`）。
@@ -64,7 +64,7 @@ scripts/dev.sh watch    # 画面 http://localhost:3400、API の死活確認 htt
 - **orphan の警告**: ホストで、ルートの `docker-compose.yml` だけを読む `docker compose up` などを流すと、`Found orphan containers (shoporder-devcontainer)` と出る。`dev` は `.devcontainer/docker-compose.yml` の定義で、同じプロジェクト `shoporder` に属すため。**無害で、放置してよい。`--remove-orphans` は付けない**（開発コンテナが消える）。警告だけ消すなら、`COMPOSE_IGNORE_ORPHANS=true` を付けて流す（`.env` に足すなら、ユーザーが行う）。ソースで確認: 2026-11-26 に、`docker compose up -d db` で警告が出ること、この変数を付けると出ないことを実測した。
 - `git worktree` の作成・削除。`.git` をホストと共有しているが、ワークツリーの登録は絶対パスを持つ。コンテナの中の `git worktree prune` は、ホストのワークツリーの登録を消す。
 
-**読み取り専用で重ねたもの**（コンテナの再作成のあとに効く）
+### 読み取り専用で重ねたもの（コンテナの再作成のあとに効く）
 
 dev はワークスペース全体を書き込み可で持つが、次は上に重ねてある。
 
@@ -93,7 +93,7 @@ Compose・Dockerfile・CI のイメージは、`タグ@sha256:…` で固定す�
 
 - `TEST_DATABASE_URL` が指すサーバーでは、テスト用の DB を `DROP DATABASE IF EXISTS` → `CREATE` で作り直す。**使い捨てのサーバーに向ける。** 消す前に、`backend/guards.go` が、ホスト（`test-db`・`localhost`・`127.0.0.1`・`::1` だけ）と DB 名（`shop_order_*` だけ）を完全一致で検査し、外れれば止まる（`e2e-server` も同じ）。無いと、DB を使うテストは飛ばされる（CI は、スキップが 1 件でもあれば落とす）。
 - 開発コンテナの外で流すときの、使い捨ての Postgres の例: `docker run -d --rm --name shoporder-test-pg -p 127.0.0.1:55432:5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17`（URL は `postgresql://postgres@127.0.0.1:55432/postgres`）。
-- E2E（`frontend/e2e/`、2026-11-22 に導入）の範囲: 店頭受け取りの通し（他店のスタッフに出ない確認つき）、宅配の通し（住所・翌日の時間枠 → 調理 → 配車 → 配達員 → 暗証コード。集荷前は暗証コードが出ない確認つき）、チャットでの注文（店頭と宅配。「はい」では確定しない・押し直しても注文は 1 つ・他人の会話は開けない・幅 390px）、店長の分析（確認の内容は [analytics.md](analytics.md)）。テストごとに顧客の開発用ログイン名（Cookie）を分ける（`e2e/support/accounts.ts`）。`npm run build` と E2E は、どちらも `frontend/.next` を使うので、同時には流せない（`frontend/scripts/next-lock.mjs` が、後から始めた方を断る）。`scripts/verify.sh`（引数なしか `e2e`）にも入っている。直している間は、触れた spec だけを `../scripts/with-test-services.sh npm run test:e2e -- e2e/<名前>.e2e.ts` で流す。
+- E2E（`frontend/e2e/`、2026-11-22 に導入）の範囲: 店頭受け取りの通し（他店のスタッフに出ない確認つき）、宅配の通し（住所・翌日の時間枠 → 調理 → 配車 → 配達員 → 暗証コード。集荷前は暗証コードが出ない確認つき）、チャットでの注文（店頭と宅配。「はい」では確定しない・押し直しても注文は 1 つ・他人の会話は開けない・幅 390px）、注文ごとの連絡とお知らせ（店頭と宅配。届く・未読が増える・開くと既読・配達員も返せる・幅 390px）、店長の分析（確認の内容は [analytics.md](analytics.md)）、個別の顧客（理由を選んで一覧と 1 人を開くと操作履歴に 2 行・読み直しでは増えない・幅 390px）。テストごとに顧客の開発用ログイン名（Cookie）を分ける（`e2e/support/accounts.ts`）。`npm run build` と E2E は、どちらも `frontend/.next` を使うので、同時には流せない（`frontend/scripts/next-lock.mjs` が、後から始めた方を断る）。`scripts/verify.sh`（引数なしか `e2e`）にも入っている。直している間は、触れた spec だけを `../scripts/with-test-services.sh npm run test:e2e -- e2e/<名前>.e2e.ts` で流す。
 - E2E のためにイメージへ足したもの: Chromium に要るライブラリーとフォント（`.devcontainer/Dockerfile`。ヘッドレスなので xvfb は入れない）。足した後は、開発コンテナの再ビルドが要る（ホストで行う）。
 - ホストの `node_modules` は、Linux 用のことがある。動かなければ、スクラッチのコピーで `npm ci` して流す（`scripts/verify.sh` の冒頭）。
 
@@ -151,13 +151,13 @@ docker compose run --rm -e ANALYTICS_PSEUDONYM_KEY="$ANALYTICS_PSEUDONYM_KEY" mi
 
 **`--reset` を付けて流すと、開発 DB の注文が消える。先に上のバックアップを取る。** ホストの `docker compose run --rm seed seed --reset --history` は、2026-11-21 に実行して確かめた（店 12・メニュー 15・宅配の区画 4・配達員 8 に加え、注文 1,863 件・order_events 10,904 件・顧客 120 人が入った。所要は約 3 秒）。開発コンテナの中の `go run . seed` と、`scripts/dev.sh` が空の DB に `seed` を流す分岐は、未確認（2026-12-29 に確かめたのは、データのある DB で `scripts/dev.sh` が `seed` を流さないことだけ）。
 
-デモのスタッフ（各店 `staff-<店の code>@oasis-cafe.example`、店長 `manager@oasis-cafe.example`）のパスワードは、環境変数 `DEMO_STAFF_PASSWORD`（既定 `oasis-demo-pass`。ダミーで、秘密ではない）。Compose の `seed` はこの変数を渡さないので、変えるときは `docker compose run --rm -e DEMO_STAFF_PASSWORD=… seed` のように渡す（開発コンテナの中では、`go run . seed` の前に `DEMO_STAFF_PASSWORD=…` を付ける）。
+デモのスタッフ（各店 `staff-<店の code>@oasis-cafe.example`、店長 `manager@oasis-cafe.example`、配達員 `courier-<店の code>-<連番>@oasis-cafe.example`）のパスワードは、環境変数 `DEMO_STAFF_PASSWORD`（既定 `oasis-demo-pass`。ダミーで、秘密ではない）。Compose の `seed` はこの変数を渡さないので、変えるときは `docker compose run --rm -e DEMO_STAFF_PASSWORD=… seed` のように渡す（開発コンテナの中では、`go run . seed` の前に `DEMO_STAFF_PASSWORD=…` を付ける）。
 
 ## 注文・在庫の設定値
 
 - 支払い期限（在庫の確保の期間）は 15 分で、`backend/limits.go` の `reservationTTL`。設定（環境変数）にはなっていない。
 - worker は、既定で 30 秒ごとに、期限を過ぎた注文を取り消して確保を戻す（`WORKER_INTERVAL_SECONDS`）。API も、読み取りと確定の前に同じ処理を呼ぶ。
-- worker は、1 日 1 回、在庫の台帳と残高を照合する（`RECONCILE_HOUR`。店のローカル時刻の 0〜23。既定 3。`off` で流さない）。すぐ確かめるときは `docker compose run --rm worker reconcile`（読むだけ。[order-flow.md](order-flow.md)「夜間の照合」）。
+- worker は、1 日 1 回、在庫の台帳と残高を照合する（`RECONCILE_HOUR`。店のローカル時刻の 0〜23。既定 3。`off` で流さない）。すぐ確かめるときは、開発コンテナの中で `cd backend && go run . reconcile`（サービスごとのコンテナでは、ホストで `docker compose run --rm worker reconcile`）。どちらも読むだけ（[order-flow.md](order-flow.md)「夜間の照合」）。開発コンテナの中での実行は未確認（サブコマンドがあることは `backend/main.go` で確認）。
 - 開発の設定（`scripts/dev.sh` と、ルートの `docker-compose.yml` の `api`）は `ORDER_HOURS_CHECK=off`（営業時間・定休日・ラストオーダー・販売時間帯を見ない。季節の期間と臨時休業は見る）と `AUTH_MODE=dev`（顧客は `X-Dev-User` ヘッダーの名前、無ければ `demo-customer`）。`APP_ENV` が `development` か `test` 以外（未設定を含む）のときは、`AUTH_MODE=dev`・`ORDER_HOURS_CHECK=off`・模擬決済のどれも、単独で起動を拒否する（`backend/auth.go`）。今は本物のログインが無い（P6）ので、`development` か `test` 以外では API は起動しない。
 
 ## 名前の決まり（Compose・コンテナ・ラベルは、JobNavi・DocuNavi にそろえた）

@@ -39,7 +39,7 @@
 | チャットの画面 | `ai` + `@ai-sdk/react` の `useChat`（UI message stream） | DocuNavi と同じ |
 | チャットのバックエンド | 素の Go のループ（`backend/chat_agent.go`。LangGraph・langchain は使わない）。ガードは DocuNavi の `guardrails.py` を写した（`backend/chat_guardrails.go`） | 短い 1 ターンで終わるので、状態の保存・再開が要らない（[chat.md](chat.md)「構成」）。LLM は `ChatModel` の裏 |
 | テスト | go test（使い捨て Postgres。旧 Python の応答の再生を含む）、Vitest、Playwright（E2E。開発コンテナと CI で流す。[development.md](development.md)） | JobNavi と同じ |
-| 開発環境 | devcontainer の中で、API・worker・画面をプロセスとして動かす（`scripts/dev.sh`。ポートは 3400 / 8400）。DB だけ別のコンテナ。サービスごとのコンテナの Docker Compose（db・api・frontend・worker。道具は `profile: tools`。ポートは 3410 / 8410）は、README のクイックスタート用。Node 24・Go 1.26 | 2026-12-29 に、StoreChat と同じ形に替えた（ユーザーの決定。手順は [development.md](development.md)「開発コンテナ」）。それまでは JobNavi と同じ、サービスごとのコンテナ |
+| 開発環境 | devcontainer の中で、API・worker・画面をプロセスとして動かす（`scripts/dev.sh`。ポートは 3400 / 8400）。DB だけ別のコンテナ。サービスごとのコンテナの Docker Compose（db・api・frontend・worker。道具は `profile: tools`。ポートは 3410 / 8410）は、README のクイックスタート用。Node 24・Go 1.26 | 2026-12-29 に、StoreChat と同じ形に替えた（ユーザーの決定。手順は [development.md](development.md)「開発コンテナ」）。それまでは JobNavi と同じ、サービスごとのコンテナ（開発コンテナからは Docker のプロキシ越しに再起動し、テスト用の DB はコンテナ `shoporder-test-db` が動き続けていた） |
 | CI | GitHub Actions（外部 API を呼ばない。デプロイを含まない） | JobNavi と同じ |
 | 秘密 | 環境変数。Git 管理外の `.env`。Infisical は本番を決めるときに決める | 開発は秘密が要らない（模擬） |
 
@@ -55,7 +55,7 @@
 | JobNavi `seed_demo.py` の作法（`demo_key`・`--reset`・`--extend`） | `backend/seed.go`・`seed_data.go`・`seedhistory.go` | 12 店・メニュー・注文の履歴 |
 | JobNavi `recruits.py` の検索・facets | メニューの絞り込み（今は、画面のカテゴリのタブと、チャットの `search_menu`） | 種類（今はカテゴリだけ。温度・アレルゲンはまだ無い） |
 | DocuNavi `guardrails.py`・`graph.py`・`tools.py`・`resilience.py`・`ui_stream.py`・`routes.py` | `backend/chat_*.go`・`routes_chat.go` | プロンプト・ツールを注文用に。確定系のツールは置かない。`graph.py`（LangGraph）は写さず、素の Go のループにした |
-| DocuNavi `useChat.ts`・`MessageList`・`Composer` | `frontend/src/chat/`（まだ無い） | 出典カードを商品・カート・確認カードに |
+| DocuNavi `useChat.ts`・`MessageList`・`Composer` | `frontend/src/chat/`（済み。2026-12-26） | 出典カードを商品・カート・確認カードに |
 | DocuNavi の評価（golden・規則ベースの評価器） | `backend/eval_test.go`（説明は [evals/README.md](../evals/README.md)） | 確定が 0 回・他人の注文が出ない・価格が結果にある |
 | 両方の `.claude/`・`CLAUDE.md` の構成・ADR | 済み（`.claude/`・`docs/decisions/`） | ShopOrder 向けに書き直し済み |
 
@@ -63,9 +63,9 @@
 
 ```
 backend/   Go の API（1 つの package main。ファイルごとの役割は go-migration.md「構成」）, migrations/, testdata/
-frontend/  app/（(shop)・staff・manager・shop-actions）, src/（components・lib・styles・test）, e2e/, public/images/menu/, scripts/
+frontend/  app/（(shop)・staff・manager・shop-actions・api）, src/（chat・contact・components・lib・styles・test）, e2e/, public/images/menu/, scripts/
 evals/     README だけ（チャットの評価の説明。評価のコードは backend/eval_test.go）
-scripts/   verify.sh・check-versions.sh・check-sensitive-terms.sh・generate-images/
+scripts/   dev.sh・with-test-services.sh・air.toml・verify.sh・check-versions.sh・check-sensitive-terms.sh・generate-images/
 docs/      world.md ほか。決定は docs/decisions/
 ```
 

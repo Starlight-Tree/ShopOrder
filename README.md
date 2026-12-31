@@ -46,7 +46,9 @@ docker compose up -d --build
 
 Open <http://localhost:3410> (API health: <http://localhost:8410/health>). Customers need no login in development. The demo accounts are local only and all dummy, with the password `oasis-demo-pass`: staff `staff-residential-main@oasis-cafe.example` at <http://localhost:3410/staff/login>, and manager `manager@oasis-cafe.example` at <http://localhost:3410/manager/login>.
 
-Development happens in the dev container (`.devcontainer/`, "Reopen in Container" in VS Code). Inside it, `scripts/dev.sh` serves the same screens at <http://localhost:3400>. An existing DB, past sales for the manager console and the tests are covered in [docs/development.md](docs/development.md).
+The manager console shows past sales only after you load the demo history, which resets the demo data: `docker compose run --rm seed seed --reset --history` (add `--delivery` for delivery analytics; see [docs/development.md](docs/development.md)).
+
+Development happens in the dev container (`.devcontainer/`, "Reopen in Container" in VS Code). Inside it, `scripts/dev.sh` serves the same screens at <http://localhost:3400>. An existing DB and the tests are covered in [docs/development.md](docs/development.md).
 
 ## How it works
 

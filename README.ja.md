@@ -46,7 +46,9 @@ docker compose up -d --build
 
 <http://localhost:3410> を開きます（API の死活確認: <http://localhost:8410/health>）。お客様は、開発ではログイン不要です。デモのアカウントはローカル専用で、すべてダミーです。パスワードは `oasis-demo-pass`、店のスタッフ `staff-residential-main@oasis-cafe.example` は <http://localhost:3410/staff/login>、店長 `manager@oasis-cafe.example` は <http://localhost:3410/manager/login> から入ります。
 
-開発は、開発コンテナ（`.devcontainer/`。VS Code の「Reopen in Container」）で行います。中で `scripts/dev.sh` を実行すると、同じ画面が <http://localhost:3400> で動きます。既にある DB の扱い、店長の画面に出す過去の売上、テストは [docs/development.md](docs/development.md) にあります。
+店長の画面に過去の売上を出すには、ダミーの履歴を入れます（デモのデータは入れ直しになります）: `docker compose run --rm seed seed --reset --history`（宅配の分析も出すなら `--delivery` を足します。[docs/development.md](docs/development.md)）。
+
+開発は、開発コンテナ（`.devcontainer/`。VS Code の「Reopen in Container」）で行います。中で `scripts/dev.sh` を実行すると、同じ画面が <http://localhost:3400> で動きます。既にある DB の扱いとテストは [docs/development.md](docs/development.md) にあります。
 
 ## 仕組み
 

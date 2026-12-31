@@ -17,7 +17,7 @@ ShopOrder の API（FastAPI + psycopg3）を Go に置き換えた記録。Go �
 | ファイル | 役割（元の Python） |
 |---|---|
 | `main.go` `server.go` `body.go` `bodyvalid.go` `routes*.go` | 起動・サブコマンド・経路・FastAPI 互換の 404/405/422/500・CORS（GET だけ）・本文の検査（`main.py` `routes/` `schemas.py`） |
-| `settings.go` `clock.go` `errors.go` `models.go` `pyfloat.go` | 環境変数・時計（固定できる）・固定のエラー文・応答の形・Python の小数の表記と丸め |
+| `settings.go` `clock.go` `errors.go` `models.go` `pyfloat.go` `uuidparse.go` | 環境変数・時計（固定できる）・固定のエラー文・応答の形・Python の小数の表記と丸め・UUID の読み取りと生成 |
 | `pydb.go` | `withTx`（1 つのトランザクション）・`row`・デッドロックの再試行（`db.py`） |
 | `auth.go` `security.go` | 顧客（`X-Dev-User`）・スタッフ（不透明トークン）・ログインの制限・argon2id（`auth.py`） |
 | `stores.go` `rules.go` `cart.go` `orders.go` `inventory.go` `payment.go` `limits.go` | 店・メニュー・カート・注文・在庫（台帳 + 残高）・決済の差し替え口（`stores.py` `cart.py` `orders.py` `inventory.py` …） |
@@ -25,8 +25,9 @@ ShopOrder の API（FastAPI + psycopg3）を Go に置き換えた記録。Go �
 | `analytics_*.go` | 分析の規則・読み取り・日次集計の作成 |
 | `chat_*.go` `routes_chat.go` | チャット（スレッド・ターン・ツール・ガード・模擬モデル・SSE。`chat/` 一式） |
 | `migrate.go` `migrations/` | マイグレーション（SQL は `go:embed`。`migrate.py`） |
-| `seed.go` `seed_data.go` `seedhistory.go` `pyrandom.go` | ダミーデータ。履歴は、Python の乱数（`random.Random(str)`。メルセンヌ・ツイスタ）を写して、Python が作ったものと同じ中身にした（`seed_demo.py` `seed_history.py`）。`seed_data.go` は Python のデータから生成した |
+| `seed.go` `seed_data.go` `seedhistory.go` `seedhistory_delivery.go` `pyrandom.go` | ダミーデータ。履歴は、Python の乱数（`random.Random(str)`。メルセンヌ・ツイスタ）を写して、Python が作ったものと同じ中身にした（`seed_demo.py` `seed_history.py`）。`seed_data.go` は Python のデータから生成した。`seedhistory_delivery.go` は宅配の履歴（置き換えのあとに足した。2026-12-26） |
 | `sweep.go` `worker.go` `e2e_server.go` `guards.go` | 掃除・worker・E2E 用の API・テストが DB を消す前の対象の検査 |
+| `notifications.go` `messages.go` `messages_assist.go` `customer_views.go` | お知らせ・注文ごとの連絡・連絡の要約と返信案（模擬）・個別の顧客と操作履歴（置き換えのあとに足した。P5） |
 
 依存は `pgx`（DB）・`golang.org/x/crypto`（argon2）・`golang.org/x/text`（NFKC・大文字小文字の畳み込み）だけ。
 

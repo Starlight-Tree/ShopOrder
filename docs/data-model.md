@@ -67,7 +67,7 @@
 | `staff_sessions` | token_hash, staff_id, expires_at | 平文のトークンは保存しない |
 | `customer_view_log` | id, view_id, staff_id, kind（list / customer）, segment, pseudonym_id null, reason, at | 個別の顧客を見た記録。**追記のみ**（トリガーと権限で拒否） |
 
-## チャット
+## チャット・連絡・お知らせ
 
 | 表 | 主な列 | 備考 |
 |---|---|---|
