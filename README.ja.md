@@ -44,7 +44,12 @@ docker compose run --rm --build seed    # ダミーの店・メニュー・在�
 docker compose up -d --build
 ```
 
-<http://localhost:3410> を開きます（API の死活確認: <http://localhost:8410/health>）。お客様は、開発ではログイン不要です。デモのアカウントはローカル専用で、すべてダミーです。パスワードは `oasis-demo-pass`、店のスタッフ `staff-residential-main@oasis-cafe.example` は <http://localhost:3410/staff/login>、店長 `manager@oasis-cafe.example` は <http://localhost:3410/manager/login> から入ります。
+<http://localhost:3410> を開きます（API の死活確認: <http://localhost:8410/health>）。お客様は、開発ではログイン不要です。デモのアカウントはローカル専用で、すべてダミーです。パスワードは、どちらも `oasis-demo-pass` です。
+
+| 誰 | ログインの画面 | メール |
+|---|---|---|
+| 店のスタッフ | <http://localhost:3410/staff/login> | `staff-residential-main@oasis-cafe.example` |
+| 店長 | <http://localhost:3410/manager/login> | `manager@oasis-cafe.example` |
 
 店長の画面に過去の売上を出すには、ダミーの履歴を入れます（デモのデータは入れ直しになります）: `docker compose run --rm seed seed --reset --history`（宅配の分析も出すなら `--delivery` を足します。[docs/development.md](docs/development.md)）。
 

@@ -44,7 +44,12 @@ docker compose run --rm --build seed    # dummy stores, menu, stock and demo sta
 docker compose up -d --build
 ```
 
-Open <http://localhost:3410> (API health: <http://localhost:8410/health>). Customers need no login in development. The demo accounts are local only and all dummy, with the password `oasis-demo-pass`: staff `staff-residential-main@oasis-cafe.example` at <http://localhost:3410/staff/login>, and manager `manager@oasis-cafe.example` at <http://localhost:3410/manager/login>.
+Open <http://localhost:3410> (API health: <http://localhost:8410/health>). Customers need no login in development. The demo accounts are local only and all dummy; both use the password `oasis-demo-pass`.
+
+| Role | Sign-in page | Email |
+|---|---|---|
+| Store staff | <http://localhost:3410/staff/login> | `staff-residential-main@oasis-cafe.example` |
+| Manager | <http://localhost:3410/manager/login> | `manager@oasis-cafe.example` |
 
 The manager console shows past sales only after you load the demo history, which resets the demo data: `docker compose run --rm seed seed --reset --history` (add `--delivery` for delivery analytics; see [docs/development.md](docs/development.md)).
 
