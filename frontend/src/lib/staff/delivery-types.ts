@@ -1,23 +1,12 @@
 // 宅配（P2）の、配車・配達員の画面が使う API の形（docs/api.md「宅配（P2）」）。共有の contract.ts は触らないので、ここに足す。
 // 実行時の import を持たない（クライアントから import type で使う）。
+import type { SlotRef, ZoneRef } from '../types';
 import type { FailureKind } from './types';
+
+export type { SlotRef, Zone, ZoneRef } from '../types';
 
 export type DeliveryStatus = 'pending' | 'assigned' | 'picked_up' | 'delivering' | 'delivered' | 'failed' | 'cancelled';
 export type FailureReason = 'absent' | 'cannot_receive' | 'other' | 'pin_locked';
-
-export type ZoneRef = { id: number; name: string };
-export type SlotRef = { id: number; starts_at: string; ends_at: string };
-
-export type Zone = {
-  id: number;
-  name: string;
-  area_code: number;
-  fee_lumi: number;
-  free_over_lumi: number | null;
-  min_order_lumi: number;
-  base_minutes: number;
-  is_suspended: boolean;
-};
 
 /** 店のスタッフが見る配達（住所・暗証コードは含まれない） */
 export type StaffDelivery = {
