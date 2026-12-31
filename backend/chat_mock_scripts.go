@@ -364,7 +364,7 @@ func scriptConfirm(rt *scriptRT) string {
 		if asStr(proposal["fulfillment"]) == "delivery" {
 			delivery = fmt.Sprintf("お届け先は%s、時間は %s です。%s", placeOf(asMap(proposal["address"])), asStr(proposal["slot"]), feeText(asInt(proposal["delivery_fee_lumi"])))
 		}
-		return fmt.Sprintf("ご注文内容の確認カードを出しました。"+delivery+"合計は %d ルミです。内容をご確認のうえ、カードの確定ボタンを押してください。確定ボタンを押すまで、ご注文は確定されません。", total)
+		return fmt.Sprintf("ご注文内容の確認カードを出しました。%s合計は %d ルミです。内容をご確認のうえ、カードの確定ボタンを押してください。確定ボタンを押すまで、ご注文は確定されません。", delivery, total)
 	}
 	msg := asStr(res["message"])
 	if msg == "" {

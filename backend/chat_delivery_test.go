@@ -132,3 +132,19 @@ func TestSetFulfillmentChecksTheAddressAndKeepsTheCurrentChoice(t *testing.T) {
 		t.Errorf("8 日より先の日付: %v", r.payload)
 	}
 }
+
+// 呼び名の % は、確認の文の合計を崩さない。
+func TestChatDeliveryConfirmTextKeepsAPercentSignInTheAddressLabel(t *testing.T) {
+	s := newShop(t)
+	freezeClock(&goldenNow)
+	h := s.user()
+	addAddress(s, h, "100%の家", 1, "アルカ市居住区9-9-9")
+	c := s.newChat(h, evalStore)
+	for _, say := range []string{"オアシスブレンドのMをホットで2つ", "宅配でお願い", "1番"} {
+		c.say(say)
+	}
+	r := c.say("注文内容を確認")
+	if text := r.text(); !strings.Contains(text, "お届け先は「100%の家」（") || !strings.Contains(text, "合計は 1050 ルミです。") || strings.Contains(text, "%!") {
+		t.Errorf("呼び名と合計が、そのまま出るはず: %s", text)
+	}
+}
