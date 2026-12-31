@@ -522,7 +522,7 @@ func TestPyFloatJSON(t *testing.T) {
 }
 
 func TestDisposableTargetGuard(t *testing.T) {
-	good := "postgresql://postgres:pw@test-db:5432/postgres"
+	good := "postgresql://postgres:pw@localhost:5432/postgres"
 	if err := assertDisposableTarget(good, "shop_order_test"); err != nil {
 		t.Fatal(err)
 	}
@@ -535,8 +535,8 @@ func TestDisposableTargetGuard(t *testing.T) {
 		{good, "shop_order_Test"},                                 // 大文字
 		{good, "shop_order_test; DROP"},                           // 注入
 		{good + "?host=db", "shop_order_test"},                    // 接続先を上書きする項目
-		{"mysql://u@test-db/x", "shop_order_test"},                // 別のスキーム
-		{"postgresql://u@test-db:5432/x?dbname=shoporder", "shop_order_x"},
+		{"mysql://u@localhost/x", "shop_order_test"},              // 別のスキーム
+		{"postgresql://u@localhost:5432/x?dbname=shoporder", "shop_order_x"},
 	} {
 		if err := assertDisposableTarget(c.url, c.name); err == nil {
 			t.Errorf("通ってはいけない: %q %q", c.url, c.name)
