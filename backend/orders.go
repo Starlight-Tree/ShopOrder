@@ -505,14 +505,7 @@ func placeOrderOnce(customerID int, key, requestHash, proposalID string) (orderO
 		for t.one("SELECT 1 FROM orders WHERE public_id = $1", publicID) != nil {
 			publicID = newPublicID()
 		}
-		ids := make([]int, len(lines))
-		ol := make([]orderLine, len(lines))
-		for i, l := range lines {
-			ids[i] = l.variantID
-			ol[i] = orderLine{l.variantID, l.qty}
-		}
-		recipeMap := recipes(t, ids)
-		need := requirements(ol, recipeMap)
+		need, recipeMap := stockNeeds(t, lines)
 		if short := reserveStock(t, cart.i("store_id"), need, "order", publicID, "customer:"+strconv.Itoa(customerID), now); short != nil {
 			fail(409, "sold_out", kv{"item_name", firstLineUsing(lines, recipeMap, map[int]bool{short.itemID: true})})
 		}

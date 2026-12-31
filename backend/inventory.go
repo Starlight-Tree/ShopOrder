@@ -64,6 +64,18 @@ func requirements(lines []orderLine, recipeMap map[int][]recipeLine) map[int]int
 	return need
 }
 
+// stockNeeds はカートの行に要る材料: 品目 ID ごとの必要量の合計と、変種ごとのレシピ。提案のときの在庫の検査と、確定のときの確保が、同じ必要量を使う。
+func stockNeeds(t *tx, lines []cartLine) (need map[int]int, recipeMap map[int][]recipeLine) {
+	ids := make([]int, len(lines))
+	ol := make([]orderLine, len(lines))
+	for i, l := range lines {
+		ids[i] = l.variantID
+		ol[i] = orderLine{l.variantID, l.qty}
+	}
+	recipeMap = recipes(t, ids)
+	return requirements(ol, recipeMap), recipeMap
+}
+
 // availableByItem は品目 ID → 今出せる量（on_hand - reserved - safety_stock。残高の行が無ければ 0 から安全在庫を引いた値）。
 func availableByItem(t *tx, storeID int, itemIDs []int) map[int]int {
 	ids := sortedUnique(itemIDs)

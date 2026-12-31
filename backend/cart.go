@@ -220,14 +220,7 @@ func validateCheckout(t *tx, cart row, lines []cartLine, nowLocal time.Time, che
 	}
 	subtotal := total
 	if checkStock {
-		ids := make([]int, len(lines))
-		ol := make([]orderLine, len(lines))
-		for i, l := range lines {
-			ids[i] = l.variantID
-			ol[i] = orderLine{l.variantID, l.qty}
-		}
-		recipeMap := recipes(t, ids)
-		need := requirements(ol, recipeMap)
+		need, recipeMap := stockNeeds(t, lines)
 		keys := make([]int, 0, len(need))
 		for k := range need {
 			keys = append(keys, k)
