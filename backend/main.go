@@ -23,21 +23,13 @@ func logf(format string, args ...any) { stdLogger.Printf(format, args...) }
 const defaultPort = "8000"
 
 // checkStartup は起動時の検査（lifespan）。設定が不正・未実装なら、API を起動しない。
-func checkStartup() (err error) {
-	defer func() {
-		if rec := recover(); rec != nil {
-			if se, ok := rec.(settingsError); ok {
-				err = se
-				return
-			}
-			panic(rec)
-		}
-	}()
-	checkStartupAuth() // 本番相当の環境で、開発専用の設定が残っていたら、ここで起動を拒否する
-	checkStartupDelivery()
-	checkStartupContact()
-	checkStartupChat()
-	return nil
+func checkStartup() error {
+	return checkSettings(func() {
+		checkStartupAuth() // 本番相当の環境で、開発専用の設定が残っていたら、ここで起動を拒否する
+		checkStartupDelivery()
+		checkStartupContact()
+		checkStartupChat()
+	})
 }
 
 func runCLI(args []string) int {
@@ -133,16 +125,8 @@ func serveUntilDone(ctx context.Context, srv *http.Server) error {
 
 // safeDatabaseURL は DATABASE_URL（未設定は設定エラー。値は出さない）。
 func safeDatabaseURL() (url string, err error) {
-	defer func() {
-		if rec := recover(); rec != nil {
-			if se, ok := rec.(settingsError); ok {
-				err = se
-				return
-			}
-			panic(rec)
-		}
-	}()
-	return databaseURL(), nil
+	err = checkSettings(func() { url = databaseURL() })
+	return url, err
 }
 
 // healthcheckMain は、コンテナの死活確認（シェルも curl も無いイメージで使う）。自分の /health に 1 回問い合わせて、200 なら 0。
