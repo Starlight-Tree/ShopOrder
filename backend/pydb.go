@@ -106,7 +106,6 @@ func (t *tx) exec(sql string, args ...any) int64 {
 	return tag.RowsAffected()
 }
 
-// withTx は 1 つのトランザクションを開いて fn を流す。
 func withTx(fn func(t *tx)) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
@@ -298,5 +297,4 @@ func uuidString(b [16]byte) string {
 	return h[0:8] + "-" + h[8:12] + "-" + h[12:16] + "-" + h[16:20] + "-" + h[20:32]
 }
 
-// ptr はリテラルのポインター化。
 func ptr[T any](v T) *T { return &v }

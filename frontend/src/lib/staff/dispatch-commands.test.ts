@@ -6,7 +6,6 @@ import { MSG } from './messages';
 
 type Call = { path: string; opts: Parameters<StaffApi>[1] };
 
-/** apiRequest の代わり。呼び出しを記録し、応答を順に返す */
 function fakeApi(...results: Array<{ ok: true; status: number; data: unknown } | { ok: false; status: number; error: { code: string; message: string } }>) {
   const calls: Call[] = [];
   const queue = [...results];

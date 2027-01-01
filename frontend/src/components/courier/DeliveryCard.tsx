@@ -185,7 +185,7 @@ export function DeliveryCard({ delivery, now, offsetHours, busy, onAct, children
                 aria-describedby={error ? `${hintId} ${errorId}` : hintId}
                 onChange={(e) => {
                   setPin(e.target.value);
-                  setError(null); // 直し始めたら、前のエラーは消す
+                  setError(null);
                 }}
               />
               <p id={hintId} className="muted">

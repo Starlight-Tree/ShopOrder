@@ -1,7 +1,7 @@
 package main
 
 // Python の API の応答（testdata/golden_api.json。592 の要求）を、Go の API に同じ要求を流して比べる。時計は固定（goldenNow）。
-// golden の作り方: 旧 Python の API（git show 4dc1c0f 相当の backend/ の履歴を参照）を TestClient で動かし、同じ場面を流して、
+// golden の作り方: 旧 Python の API（git show 85d573a:backend/…）を TestClient で動かし、同じ場面を流して、
 // 要求と正規化した応答（乱数の ID・トークン・暗証コードは、現れた順に名前を付けて伏せる）を JSON に書き出した。記録の道具は削除した（作り直すときは、書き直す）。
 // Python の応答そのものが誤りだったところは、直した応答に書き換えてある（docs/go-migration.md「意図して違う点」）。
 //

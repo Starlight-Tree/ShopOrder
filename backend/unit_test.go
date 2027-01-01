@@ -272,7 +272,7 @@ func TestAnalyticsRulesMatchPython(t *testing.T) {
 			gm["change_pct"] = float64(*got.ChangePct)
 		}
 		if got.Reason != nil {
-			gm["reason"] = *got.Reason // message は、Python では呼ぶ側（sales_series）が足す。Go は comparison が付ける
+			gm["reason"] = *got.Reason // message は、旧 Python では呼ぶ側が足す。Go は comparison が付ける
 		}
 		same(t, fmt.Sprintf("comparison %d", i), gm, want)
 	}

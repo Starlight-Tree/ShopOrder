@@ -191,7 +191,7 @@ func (s *server) corsAllowed(origin string) bool {
 	return false
 }
 
-// 書き込みの API は画面のサーバー側から呼ぶので、CORS は GET だけ（main.py の allow_methods=["GET"]）
+// 書き込みの API は画面のサーバー側から呼ぶので、CORS は GET だけ
 var corsMethods = "GET"
 
 func (s *server) applyCORS(w http.ResponseWriter, r *http.Request) (preflightHandled bool) {
@@ -243,7 +243,7 @@ type server struct {
 	mux  *http.ServeMux
 }
 
-// extraRoutes は、検証用の経路を足す口（通常のビルドでは nil。時計の固定など、差分テストの道具が使う）。
+// extraRoutes は、検証用の経路を足す口（通常のビルドでは nil）。
 var extraRoutes func(s *server)
 
 func newServer(logf func(string, ...any)) *server {
@@ -256,7 +256,6 @@ func newServer(logf func(string, ...any)) *server {
 	return s
 }
 
-// methodHandler は、パスの上のメソッドごとの処理。
 type methodHandler struct {
 	method string
 	h      handlerFunc

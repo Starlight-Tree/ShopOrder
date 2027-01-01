@@ -1,5 +1,5 @@
 'use client';
-// 売上の推移の折れ線（日々の売上 + 移動平均）。Recharts は、このファイルだけが読み込む（LazyCharts から動的 import。顧客の画面の初期表示に影響させない）。
+// 売上の推移の折れ線（日々の売上 + 移動平均）。Recharts は動的 import（LazyCharts）から（顧客の画面の初期表示に影響させない）。
 // 色は CSS の変数（manager.css）だけ。休業・未集計の点は値が null で、線が途切れる（0 とは別）。
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipContentProps } from 'recharts';
 import { lumi, salesCell, type SalesRow } from '../../../lib/manager/series';

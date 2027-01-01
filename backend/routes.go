@@ -12,7 +12,7 @@ import (
 	"unicode/utf8"
 )
 
-// routes は全経路。登録の順は、Python の app.include_router の順（cart・orders・staff・analytics・宅配・chat。連絡とお知らせは、Go で足した）のあとに /health・/api/stores・/api/menu。
+// routes は、/health（newServer が足す）のほかの全経路。
 func (s *server) routes() {
 	s.routesCart()
 	s.routesOrders()

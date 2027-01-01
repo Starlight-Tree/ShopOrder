@@ -92,7 +92,6 @@ export const vehicleLabel = (vehicle: string): string => VEHICLE_LABELS[vehicle]
 
 // ---- 配達員の選択 ----
 
-/** 提案の文。店にいる（0 分）か、店まで何分か */
 export function suggestionLabel(s: Pick<DispatchSuggestion, 'courier_name' | 'minutes'>): string {
   return s.minutes <= 0 ? `${s.courier_name}（店にいる）` : `${s.courier_name}（店まで ${s.minutes} 分）`;
 }
@@ -121,7 +120,7 @@ export function zoneSummary(zone: Pick<Zone, 'fee_lumi' | 'free_over_lumi' | 'mi
 // ---- 宅配の情報の読み取り・操作の出し分け（調理ボードと配車ボードで使う） ----
 
 /**
- * 注文から、宅配の情報を読む。調理ボードの注文は contract.ts の StaffOrder（店頭の型）なので、型に頼らず、実行時に形を確かめる。
+ * 注文から、宅配の情報を読む。調理ボードの注文は contract.ts の StaffOrder（delivery を含まない型）なので、型に頼らず、実行時に形を確かめる。
  * 宅配でない（delivery が無い・null）・形が違うものは null。
  */
 export function deliveryOf(order: object): StaffDelivery | null {
@@ -150,7 +149,6 @@ export function canMockAdvance(provider: string, status: string, suggestion: Dis
   return status !== 'ready' || suggestion !== null;
 }
 
-/** 配達の回数の文。初回は null。再配達（2 回目以降）は "配達 2 回目（再配達）" */
 export function attemptLabel(attempt: number): string | null {
   return attempt > 1 ? `配達 ${attempt} 回目（再配達）` : null;
 }

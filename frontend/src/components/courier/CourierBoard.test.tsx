@@ -24,7 +24,6 @@ function renderBoard(over: Over = {}) {
 const delivering = (over = {}) =>
   delivery({ status: 'delivering', address: { ...ADDRESS }, pin_attempts_left: 5, allowed_actions: ['deliver', 'fail'], ...over });
 
-/** 暗証コードの欄を開く（「到着・暗証コードで確認」を押す） */
 function openPinPanel() {
   fireEvent.click(screen.getByRole('button', { name: '到着・暗証コードで確認' }));
   return screen.getByLabelText(/暗証コード（4 桁）/) as HTMLInputElement;

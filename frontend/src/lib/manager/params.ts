@@ -5,7 +5,6 @@ import type { Grain } from './types';
 type Raw = string | string[] | undefined;
 const first = (v: Raw): string | undefined => (Array.isArray(v) ? v[0] : v);
 
-/** 集計の単位。日・週・月以外は fallback */
 export function parseGrain(v: Raw, fallback: Grain = 'day'): Grain {
   const g = first(v);
   return g === 'day' || g === 'week' || g === 'month' ? g : fallback;

@@ -519,7 +519,6 @@ func findTool(name string) *toolDef {
 	return nil
 }
 
-// toolSpecs はモデルに見せるツールの定義。
 func toolSpecs() []toolSpec {
 	out := make([]toolSpec, len(toolDefs))
 	for i, d := range toolDefs {

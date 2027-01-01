@@ -69,7 +69,6 @@ export function servedAreaCodes(zones: readonly Zone[] | null): ReadonlySet<numb
   return zones && zones.length > 0 ? new Set(zones.map((z) => z.area_code)) : null;
 }
 
-/** 住所を選べるか。店が届けないエリアの住所は、理由つきで選べない */
 export function addressChoice(address: { area_code: number }, served: ReadonlySet<number> | null): { selectable: boolean; reason: string | null } {
   if (served && !served.has(address.area_code)) return { selectable: false, reason: 'この店は、このエリアへは届けられません' };
   return { selectable: true, reason: null };
@@ -77,7 +76,6 @@ export function addressChoice(address: { area_code: number }, served: ReadonlySe
 
 // ---- 送料の案内 ----
 
-/** 送料の表示。0 は「無料」 */
 export function feeText(feeLumi: number): string {
   return feeLumi === 0 ? '無料' : formatLumi(feeLumi);
 }

@@ -3,7 +3,6 @@ import type { DeliveryFailureReason, Fulfillment } from '../contract';
 
 export const FULFILLMENTS: readonly Fulfillment[] = ['pickup', 'delivery'];
 
-/** 受け取り方法の選択肢の名前 */
 export const FULFILLMENT_LABEL: Record<Fulfillment, string> = { pickup: '店頭でお渡し', delivery: '宅配' };
 
 /** 確認・注文の画面の「受け取り方法」の行 */

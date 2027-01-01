@@ -16,7 +16,6 @@ type ToolbarProps = {
   onRefresh: () => void;
 };
 
-/** 店の選択と「今すぐ更新」 */
 export function BoardToolbar({ stores, showStoreSelect, selectedStoreId, onRefresh }: ToolbarProps) {
   return (
     <div className="st-toolbar">
@@ -45,7 +44,6 @@ export function BoardResult({ message }: { message: BoardMessage | null }) {
   );
 }
 
-/** 注文の品の一覧（品名・サイズと温度・数量） */
 export function OrderItems({ items }: { items: readonly Pick<OrderItem, 'name' | 'size' | 'temperature' | 'qty'>[] }) {
   return (
     <ul className="st-items">

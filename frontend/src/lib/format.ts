@@ -6,7 +6,6 @@ export function formatLumi(amount: number): string {
   return `${amount.toLocaleString('ja-JP')} ルミ`;
 }
 
-/** 定休日。無ければ「年中無休」 */
 export function closedLabel(closedWeekday: number | null): string {
   return closedWeekday === null ? '年中無休' : `定休日 ${WEEKDAYS[closedWeekday - 1] ?? ''}`;
 }

@@ -80,7 +80,7 @@ var messages = map[string]string{
 	"body_too_large": "送る内容が大きすぎます。",
 	// 予期しない失敗
 	"internal_error": "サーバーでエラーが起きました。時間をおいてもう一度お試しください。",
-	// チャット（app/chat/errors.py）
+	// チャット
 	"chat_busy":         "前の発言を処理しています。終わってから、もう一度送ってください。",
 	"chat_thread_full":  "この会話は、発言の上限に達しました。新しい会話を始めてください。",
 	"chat_rate_limited": "今日の利用の上限に達しました。明日になってから、もう一度お試しください。",
@@ -92,7 +92,7 @@ type kv struct {
 	Value any
 }
 
-// apiError は ApiError（HTTPException）。panic で投げ、経路の入口が受けて応答にする。
+// apiError は panic で投げ、経路の入口が受けて応答にする。
 type apiError struct {
 	status int
 	code   string
@@ -101,7 +101,6 @@ type apiError struct {
 
 func (e *apiError) Error() string { return e.code }
 
-// fail は apiError を投げる（Python の raise ApiError(status, code, **extra)）。
 func fail(status int, code string, extra ...kv) {
 	if _, ok := messages[code]; !ok {
 		panic("未定義のエラーコード: " + code)

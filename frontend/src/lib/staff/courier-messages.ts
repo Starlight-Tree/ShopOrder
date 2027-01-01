@@ -47,7 +47,6 @@ export function withPickupNo(pickupNo: unknown, text: string): string {
   return typeof pickupNo === 'number' && Number.isInteger(pickupNo) ? `受け取り番号 ${pickupNo}: ${text}` : text;
 }
 
-/** 操作が通ったときの文。受け取り番号が読めなければ、番号なし */
 export function courierSuccessMessage(pickupNo: number | null, action: CourierAction): string {
   return withPickupNo(pickupNo, SUCCESS_BY_ACTION[action]);
 }

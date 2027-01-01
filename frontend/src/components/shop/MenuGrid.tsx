@@ -10,7 +10,6 @@ import { SubmitButton } from './SubmitButton';
 
 const STORE_NOTE_ID = 'menu-store-note';
 
-/** 品ごとのカード: 写真（あれば）・名前・説明・アレルゲン・変種（サイズ・温度ごとの価格）・「カートに入れる」 */
 function MenuCard({ item, store, addAction }: { item: MenuItem; store: Store | null; addAction: FormAction }) {
   const season = seasonLabel(item);
   const window = soldWindowLabel(item);
@@ -69,7 +68,6 @@ function MenuCard({ item, store, addAction }: { item: MenuItem; store: Store | n
   );
 }
 
-/** 区分ごとのメニュー。category で絞り込める */
 export function MenuGrid({ items, store, category, addAction }: { items: MenuItem[]; store: Store | null; category: Category | null; addAction: FormAction }) {
   const shown = filterMenu(items, category);
   const categories = CATEGORIES.filter((c) => shown.some((i) => i.category === c));

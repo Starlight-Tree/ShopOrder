@@ -8,13 +8,11 @@ import type { FailureKind } from './types';
 
 type Outcome = { ok: true } | { ok: false; kind: FailureKind };
 
-/** Cookie を消して、ログインへ */
 export async function clearCookieAndLogin(): Promise<never> {
   (await cookies()).set(STAFF_COOKIE, '', clearedCookieOptions(process.env.NODE_ENV));
   return redirect('/staff/login');
 }
 
-/** Cookie のトークンで op を流す。Cookie が無ければ、op を呼ばずにログインへ。op の結果が認証切れなら、Cookie を消してログインへ */
 export async function runWithStaffToken<T extends Outcome>(op: (token: string) => Promise<T>): Promise<T> {
   const token = await readStaffToken();
   if (!token) return redirect('/staff/login');

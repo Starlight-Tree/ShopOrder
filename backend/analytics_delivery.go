@@ -86,7 +86,6 @@ func (a *deliveryAgg) add(r row) {
 	a.ride = append(a.ride, r.ints("ride_seconds")...)
 }
 
-// percentOf は n ÷ of × 100（小数 1 位）。of が 0 なら nil。
 func percentOf(n, of int) *pyFloat {
 	if of == 0 {
 		return nil

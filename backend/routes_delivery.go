@@ -47,7 +47,7 @@ func (s *server) createAddressH(w http.ResponseWriter, r *http.Request) {
 		areaCode, _ = br.intField("area_code", intOpts{required: true, ge: i64(1), le: i64(99)})
 		line, _ = br.strField("line", strOpts{required: true, strip: true, min: 1, max: 100, safe: true})
 		if n, isNull := br.strField("note", strOpts{nullable: true, strip: true, max: 100, safe: true}); !isNull && n != "" {
-			note = &n // body.note or None
+			note = &n
 		}
 	}
 	v.finish(br)

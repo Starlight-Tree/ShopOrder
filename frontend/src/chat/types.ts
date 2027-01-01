@@ -44,7 +44,6 @@ export type ChatThread = {
 
 export type ChatUIMessage = UIMessage<unknown, { card: unknown }>;
 
-/** 画面に出す 1 つの発言 */
 export type ChatEntry = { id: string; role: 'user' | 'assistant'; text: string; cards: ChatCard[] };
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);

@@ -10,7 +10,7 @@ const PAGES = ['/manager', '/manager/sales', '/manager/products', '/manager/hour
 const LINE = '.recharts-line-curve';
 const BAR = '.recharts-bar-rectangle';
 const AREA = '.recharts-area-curve';
-// グラフを持つ画面ごとの、グラフのカード（見出し）と、描かれているはずの印（線・棒）。時間帯は HTML の表だけ（別のテスト）
+// グラフを持つ画面ごとの、グラフのカード（見出し）と、描かれているはずの印（線・棒・面）。時間帯は HTML の表だけ（別のテスト）
 const CHARTS: Record<string, { title: string; mark: string }[]> = {
   '/manager': [{ title: '売上の推移（日ごと）', mark: LINE }],
   '/manager/sales': [{ title: '売上の推移（日ごと）', mark: LINE }],
@@ -32,7 +32,7 @@ function card(page: Page, title: string): Locator {
 }
 
 /**
- * グラフが描かれていること。外枠（svg）の幅・高さが 0 でない（以前の不具合の再発を防ぐ）だけでなく、線・棒が実際にあり、
+ * グラフが描かれていること。外枠（svg）の幅・高さが 0 でない（以前の不具合の再発を防ぐ）だけでなく、線・棒・面が実際にあり、
  * 「データなし」の文（mg-empty）に置き換わっていないことまで見る。凡例の小さな svg は数えない。
  */
 async function expectChartsRendered(page: Page, path: string) {

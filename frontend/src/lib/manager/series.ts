@@ -43,7 +43,7 @@ function parseDate(iso: string): { y: number; m: number; d: number; weekday: num
   return { y, m, d, weekday };
 }
 
-/** 点の見出し。日: 11/20（金）、週: 11/16 の週、月: 10 月 */
+/** 点の見出し。日: 11/20（金）、週: 11/16 の週、月: 2026 年 10 月 */
 export function pointLabel(iso: string, grain: Grain): string {
   const { y, m, d, weekday } = parseDate(iso);
   if (grain === 'month') return `${y} 年 ${m} 月`;
@@ -51,7 +51,6 @@ export function pointLabel(iso: string, grain: Grain): string {
   return `${m}/${d}（${WEEKDAYS[weekday]}）`;
 }
 
-/** グラフの横軸の短い見出し */
 export function axisLabel(iso: string, grain: Grain): string {
   const { m, d } = parseDate(iso);
   return grain === 'month' ? `${m}月` : `${m}/${d}`;
@@ -115,7 +114,6 @@ export function comparisonText(c: Comparison): { ok: boolean; text: string } {
 
 export const ABC_LABELS: Record<AbcClass, string> = { A: 'A（売上の 80% まで）', B: 'B（95% まで）', C: 'C（残り）' };
 
-/** A / B / C の品数 */
 export function abcCount(items: readonly Pick<ProductItem, 'abc'>[]): Record<AbcClass, number> {
   const n: Record<AbcClass, number> = { A: 0, B: 0, C: 0 };
   for (const i of items) n[i.abc] += 1;
@@ -184,7 +182,6 @@ export function gapText(item: Pick<StockItem, 'gap_to_reorder' | 'unit'>): strin
 
 // ---- 宅配 ----
 
-/** 分。端数は四捨五入。null は「—」 */
 export function minutes(value: number | null): string {
   return value === null ? DASH : `${Math.round(value).toLocaleString('ja-JP')} 分`;
 }

@@ -22,7 +22,6 @@ function PinBox({ pin }: { pin: string }) {
   );
 }
 
-/** 宅配の注文の「お届けの状況」: お届け先（ラベル）・時間枠・到着の目安・配達員の名前・暗証コード・お届けできなかったときの案内 */
 export function DeliverySection({ order }: { order: Order }) {
   const d = order.delivery;
   if (order.fulfillment !== 'delivery' || !d || order.status === 'cancelled') return null;

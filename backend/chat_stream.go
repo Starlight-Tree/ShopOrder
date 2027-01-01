@@ -58,7 +58,6 @@ func (m omap) MarshalJSON() ([]byte, error) {
 	return b.Bytes(), nil
 }
 
-// get は項目の値（無ければ nil）。
 func (m omap) get(key string) any {
 	for _, e := range m {
 		if e.k == key {

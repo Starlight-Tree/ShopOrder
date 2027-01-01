@@ -60,7 +60,7 @@ func closedReason(store row, hasClosureToday bool, nowLocal time.Time) *string {
 	return nil
 }
 
-// inSeason は month_day・from・to が 'MM-DD'。from > to は年またぎ。両端を含む。
+// inSeason は monthDay・from・to が 'MM-DD'。from > to は年またぎ。両端を含む。
 func inSeason(monthDay string, from, to *string) bool {
 	if from == nil || to == nil {
 		return true

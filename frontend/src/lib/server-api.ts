@@ -1,4 +1,4 @@
-// 画面のサーバー側から API を呼ぶ共通の関数（書き込み用）。ブラウザーは API を直接呼ばない。
+// 画面のサーバー側から API を呼ぶ共通の関数。ブラウザーは API を直接呼ばない。
 // 失敗（4xx / 5xx）でも例外にせず { ok: false, status, error } を返す。呼ぶ側が code で画面の文言を選ぶ。
 // 例外の文面（API のアドレスなど）は画面に出さない。接続できないときは status 0。
 import type { ApiErrorBody } from './contract';

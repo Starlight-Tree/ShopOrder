@@ -21,7 +21,6 @@ type Props = {
   timeZone: string;
 };
 
-/** 相談の画面（1 つの会話）。発言・カード・入力欄と、店の欄 */
 export function ChatRoom({ thread, confirmAction, newChatAction, timeZone }: Props) {
   const router = useRouter();
   const [initial] = useState(() => historyMessages(thread));

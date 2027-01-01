@@ -6,7 +6,7 @@ package main
 // 「取消しを commit してから、エラーで答える」（注文を cancelled にして確保を戻した結果を残すため）。
 // ロックの順（デッドロックを避ける）: 冪等キー → カート → 在庫の残高（品目 ID の昇順）→ 受け取り番号の採番。
 // 既にある注文を触る操作は、注文の行 → 確保 → 在庫の残高（品目 ID の昇順）。期限切れの戻しは 1 注文ごとに別のトランザクション。
-// デッドロック（40P01）・直列化失敗（40001）は、確定だけ数回やり直す。ログには、住所・注文の中身・金額を出さない。
+// デッドロック（40P01）・直列化失敗（40001）は、数回やり直す（withRetry）。ログには、住所・注文の中身・金額を出さない。
 
 import (
 	"crypto/rand"
@@ -537,7 +537,6 @@ func placeOrderOnce(customerID int, key, requestHash, proposalID string) (orderO
 		}
 		orderEvent(t, orderID, nil, "placed", "customer", ptr(strconv.Itoa(customerID)), nil, now)
 
-		// 許可証を使用済みにして、カートを空にする（版も上げる）
 		t.exec("UPDATE checkout_proposals SET used_at = $1 WHERE id = $2", now, proposal.s("id"))
 		t.exec("DELETE FROM cart_items WHERE cart_id = $1", cart.i("id"))
 		t.exec("UPDATE carts SET version = version + 1, updated_at = $1 WHERE id = $2", now, cart.i("id"))
@@ -613,7 +612,7 @@ func cancelByCustomer(customerID int, publicID string) orderOut {
 func staffTransition(staffID int, staffStoreID *int, publicID, action string, reason *string) staffOrderOut {
 	return withRetry(func() staffOrderOut {
 		now := utcNow()
-		var rsn *string // Python: reason.strip() if reason else None（空白だけの文字列は strip して ""）
+		var rsn *string // 空白だけの文字列は strip して ""
 		if reason != nil && *reason != "" {
 			s := pyStrip(*reason)
 			rsn = &s

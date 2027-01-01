@@ -5,7 +5,6 @@ import { StaffNav } from './StaffNav';
 
 type Props = { staff: Staff; storeName: string; logoutAction: () => Promise<void> };
 
-/** スタッフ用のヘッダー: 店名・氏名・ロール・ボード/在庫・お知らせ・ログアウト */
 export function StaffHeader({ staff, storeName, logoutAction }: Props) {
   return (
     <header className="st-header">

@@ -41,7 +41,7 @@ func (v *validation) object(b jsonBody) *bodyReader {
 	return &bodyReader{obj: obj, raw: b.raw, lone: hasLoneSurrogate(b.raw)}
 }
 
-// optionalObject は、本文が無くてもよい経路用（`body: PayBody | None = None`）。本文が空なら nil（既定値を使う）。
+// optionalObject は、本文が無くてもよい経路用。本文が空なら nil（既定値を使う）。
 func (v *validation) optionalObject(b jsonBody) *bodyReader {
 	if b.empty {
 		return nil
@@ -180,7 +180,7 @@ type strOpts struct {
 	def      *string
 	min, max int // 0 は無制限（min は 1 以上のとき有効）
 	strip    bool
-	safe     bool // 制御文字・単独のサロゲートを拒否（SafeText）
+	safe     bool // 制御文字・単独のサロゲートを拒否
 	pattern  *regexp.Regexp
 }
 
@@ -244,7 +244,7 @@ func (br *bodyReader) strField(name string, o strOpts) (val string, isNull bool)
 	return s, false
 }
 
-// noControlChars は NUL・制御文字（改行・タブを除く）・DEL を含まないこと（単独のサロゲートは、読み取りの段階で U+FFFD になるので readJSONBody が先に拒否する）。
+// noControlChars は NUL・制御文字（改行・タブを除く）・DEL を含まないこと（単独のサロゲートは、読み取りの段階で U+FFFD になるので strField が先に拒否する）。
 func noControlChars(s string, lone bool) bool {
 	for _, r := range s {
 		if (r < 32 && r != '\n' && r != '\t') || r == 127 || (lone && r == utf8.RuneError) {

@@ -54,7 +54,7 @@ func seedDemo(opts seedOptions) (string, error) {
 	}
 	var today dateOnly
 	var asOf time.Time
-	if opts.history { // 履歴（P4 の分析用ダミー）。--history のときだけ読み込む
+	if opts.history { // 履歴は、P4 の分析用ダミー
 		asOf = utcNow()
 		if opts.asOf != nil {
 			asOf = *opts.asOf
@@ -299,7 +299,6 @@ func seedDelivery(t *tx) {
 	}
 }
 
-// seedMain は seed の CLI。
 func seedMain(args []string) int {
 	if msg := requireDemoDataAllowed(); msg != "" {
 		fmt.Fprintln(os.Stderr, msg)

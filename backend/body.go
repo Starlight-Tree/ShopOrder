@@ -17,8 +17,8 @@ import (
 )
 
 type jsonBody struct {
-	empty bool // 本文が空
-	value any  // 解析した値（json.Number を使う）
+	empty bool
+	value any // 解析した値（json.Number を使う）
 	raw   string
 	nonJS bool // Content-Type が JSON でない（FastAPI は、本文を文字列のまま扱う）
 }

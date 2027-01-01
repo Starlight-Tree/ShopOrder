@@ -185,7 +185,7 @@ func TestIDsBeyond64BitsAreRejected(t *testing.T) {
 	if n := moves(); n != before {
 		t.Errorf("台帳に %d 行増えた", n-before)
 	}
-	// 64 ビットに収まる、存在しない ID は、これまでどおり 404
+	// 64 ビットに収まる、存在しない ID は 404
 	if code, b, _ := s.do("POST", "/api/staff/stock/999999999/receive", h, map[string]any{"qty": 5}); code != 404 {
 		t.Errorf("存在しない ID: %d %s", code, b)
 	}

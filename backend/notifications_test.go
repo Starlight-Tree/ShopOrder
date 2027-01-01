@@ -44,7 +44,6 @@ func (c *contactShop) pickup() string {
 	return c.paidOrder(c.customer, contactStore, [][2]int{{c.variant("cafe-latte", "M", "hot"), 1}})["public_id"].(string)
 }
 
-// unpaidDelivery は支払い前の宅配の注文。
 func (c *contactShop) unpaidDelivery() string {
 	c.t.Helper()
 	addr := c.must("POST", "/api/addresses", c.customer, map[string]any{"label": "自宅", "area_code": 1, "line": "秘密の番地 9-9-9"}, 201)

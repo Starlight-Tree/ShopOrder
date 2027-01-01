@@ -347,7 +347,6 @@ describe('割り当て', () => {
     fireEvent.click(within(card(12)).getByRole('button', { name: '割り当てる' }));
     expect(within(card(12)).getByRole('alert')).toHaveTextContent('勤務中の配達員を選んでください');
     expect(onAssign).not.toHaveBeenCalled();
-    // 選び直すとエラーは消える
     fireEvent.change(within(card(12)).getByRole('combobox'), { target: { value: '7' } });
     expect(within(card(12)).queryByRole('alert')).toBeNull();
   });

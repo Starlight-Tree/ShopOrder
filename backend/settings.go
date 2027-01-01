@@ -98,7 +98,6 @@ func corsOrigins() []string {
 	return out
 }
 
-// appEnv は APP_ENV を strip().lower() で正規化して返す。未設定は空文字。
 func appEnv() string { return strings.ToLower(pyStrip(envGet("APP_ENV", ""))) }
 
 // isDevEnvironment は、開発専用の設定を許す環境か。development / test と明示されたときだけ true（許可リスト）。

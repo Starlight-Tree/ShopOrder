@@ -282,7 +282,6 @@ func analyticsBuild(t *tx, today dateOnly, key []byte, offsetHours int, now time
 	return buildResult{start: st, end: e, counts: counts}
 }
 
-// analyticsBuildMain は analytics-build の CLI。
 func analyticsBuildMain(args []string) int {
 	option := func(name string) string {
 		for i, a := range args {

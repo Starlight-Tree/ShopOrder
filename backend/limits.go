@@ -7,7 +7,7 @@ import "time"
 const (
 	maxLines               = 30     // 1 注文の行（品の種類）の上限
 	maxQty                 = 20     // 1 行の数量の上限
-	maxTotalLumi           = 30_000 // 1 注文の合計の上限（ルミ）
+	maxTotalLumi           = 30_000 // 1 注文の品の小計の上限（ルミ）
 	idempotencyKeyMin      = 8
 	idempotencyKeyMax      = 64
 	maxUnpaidOrders        = 2   // 1 人が同時に持てる、未払い（placed）の注文の数。超えたら 409

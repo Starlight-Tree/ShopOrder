@@ -1,6 +1,6 @@
 package main
 
-// ShopOrder の API（Go）。backend/（Python・FastAPI）の置き換え。設定は環境変数で渡す（settings.go）。
+// ShopOrder の API（Go）。設定は環境変数で渡す（settings.go）。
 // 1 つのバイナリ api が、引数なしか serve で API、ほかはサブコマンド（migrate・seed・worker・reconcile・analytics-build・e2e-server・healthcheck）。
 
 import (
@@ -22,7 +22,7 @@ func logf(format string, args ...any) { stdLogger.Printf(format, args...) }
 
 const defaultPort = "8000"
 
-// checkStartup は起動時の検査（lifespan）。設定が不正・未実装なら、API を起動しない。
+// checkStartup は起動時の検査。設定が不正・未実装なら、API を起動しない。
 func checkStartup() error {
 	return checkSettings(func() {
 		checkStartupAuth() // 本番相当の環境で、開発専用の設定が残っていたら、ここで起動を拒否する

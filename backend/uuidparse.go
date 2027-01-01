@@ -1,8 +1,6 @@
 package main
 
-// UUID の読み取り。2 種類ある（Python と同じ）:
-//   - パスの {image_id}（pydantic の UUID 型）: 32 桁の 16 進、ハイフンつき（8-4-4-4-12）、{} で囲んだもの、urn:uuid: つき。誤りの文は pydantic-core と同じ形
-//   - 本文の文字列（Python の uuid.UUID(str)）: urn: uuid: を除き、{} を外し、ハイフンを除いた 32 桁の 16 進。誤りは 1 つの固定の説明（呼び出し側）
+// UUID の読み取り（パスと本文。pydantic の UUID 型と同じ）: 32 桁の 16 進、ハイフンつき（8-4-4-4-12）、{} で囲んだもの、urn:uuid: つき。誤りの文は pydantic-core と同じ形
 
 import (
 	"crypto/rand"
@@ -71,7 +69,6 @@ func (v *validation) pathUUID(name, raw string) (string, bool) {
 	return id, true
 }
 
-// newUUIDv4 は乱数の UUID（version 4）。
 func newUUIDv4() string {
 	var b [16]byte
 	if _, err := rand.Read(b[:]); err != nil {

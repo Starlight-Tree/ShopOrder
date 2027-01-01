@@ -11,9 +11,9 @@ import "time"
 
 const sweepKeep = 24 * time.Hour
 
-const idempotencyKeep = 7 * 24 * time.Hour // 冪等キーの保持期間
+const idempotencyKeep = 7 * 24 * time.Hour
 
-const noticeKeep = 30 * 24 * time.Hour // お知らせの保持期間
+const noticeKeep = 30 * 24 * time.Hour
 
 // sweepRun は掃除を 1 回行い、消した行の合計を返す。
 func sweepRun() int {

@@ -130,7 +130,6 @@ export function useReadOnView(publicId: string): void {
   }, [feed, markRead, publicId]);
 }
 
-/** 未読の数。0 件のときは出さない */
 export function UnreadBadge({ count, srOnly }: { count: number; srOnly: string }) {
   if (count === 0) return null;
   return (
@@ -143,7 +142,6 @@ export function UnreadBadge({ count, srOnly }: { count: number; srOnly: string }
   );
 }
 
-/** その注文の、連絡の未読の数 */
 export function useUnreadMessages(publicId: string): number {
   return useNotices()?.feed?.unread_messages.find((m) => m.public_id === publicId)?.count ?? 0;
 }

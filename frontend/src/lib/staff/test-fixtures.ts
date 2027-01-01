@@ -39,6 +39,5 @@ export const stockRow = (over: Partial<StockRow> = {}): StockRow => ({
   ...over,
 });
 
-/** fetch の応答（JSON）。 */
 export const jsonResponse = (status: number, body: unknown): Response =>
   new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });

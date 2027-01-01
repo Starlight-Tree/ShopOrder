@@ -4,7 +4,6 @@ import { ManagerNav } from './ManagerNav';
 
 type Props = { staff: Staff; storeName: string; showCustomers: boolean; logoutAction: () => Promise<void> };
 
-/** 分析画面のヘッダー: 店名・氏名・ロール・メニュー・ログアウト */
 export function ManagerHeader({ staff, storeName, showCustomers, logoutAction }: Props) {
   return (
     <header className="mg-header">

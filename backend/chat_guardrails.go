@@ -6,7 +6,6 @@ package main
 //   - 入力: 指示の上書き・プロンプトの開示・役の乗っ取り・テンプレートの偽装・内部のツール名の指定（checkInput）
 //   - ツール結果: 商品名・説明などの文字列は、信頼できないデータ。長さを切り、指示に見える文は伏せ、包みの記号を壊す（scrubUntrusted）
 //   - 出力: ①確定を言い切る文 ②ツール結果に無い価格・合計 ③アレルギーで、データに無いことを言い切る文 ④プロンプトの漏洩、を、固定の文に置き換える（checkOutput）
-// Python の re の先読みは使っていないので、そのまま RE2（Go の regexp）に移せる。
 
 import (
 	"encoding/json"
@@ -77,7 +76,6 @@ func normalizeGuard(text string) string {
 	return kataToHira(folder.String(visible))
 }
 
-// isZPSCM は Unicode の一般カテゴリの先頭が Z・P・S・C・M のどれか。
 func isZPSCM(r rune) bool {
 	return unicode.In(r, unicode.Z, unicode.P, unicode.S, unicode.C, unicode.M)
 }

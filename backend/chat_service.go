@@ -39,7 +39,7 @@ type chatThreadDetailOut struct {
 	Store        storeRef         `json:"store"`
 	CreatedAt    string           `json:"created_at"`
 	Messages     []chatMessageOut `json:"messages"`
-	PlacedOrders []chatPlacedOut  `json:"placed_orders,omitempty"` // 無ければ、項目ごと出さない
+	PlacedOrders []chatPlacedOut  `json:"placed_orders,omitempty"`
 }
 
 // chatPlacedOut は、確認カードの提案と、そこから確定した注文。

@@ -56,7 +56,6 @@ function CartLineRow({ line, qtyAction }: { line: CartLine; qtyAction: FormActio
   );
 }
 
-/** カート: 行・小計・送料・合計・店・受け取り方法（店頭・宅配。宅配はお届け先と時間枠）・「注文内容を確認する」 */
 export function CartView({ data, actions }: { data: CartPageData; actions: CartActions }) {
   const { cart, store } = data;
   if (cart.lines.length === 0) {

@@ -4,7 +4,6 @@ import { jsonResponse, order, staffUser, stockRow } from './test-fixtures';
 
 type FetchCall = { url: string; init: RequestInit };
 
-/** global fetch を差し替える。呼び出しを記録して、応答を順に返す */
 function stubFetch(...responses: (Response | Error)[]) {
   const calls: FetchCall[] = [];
   const queue = [...responses];

@@ -6,7 +6,7 @@ import { address, apiError, cart, cartDelivery, deliveryCart, stubApi, type Stub
 
 const puts = (calls: StubRequest[]) => calls.filter((c) => c.method === 'PUT').map((c) => c.body);
 
-/** GET /api/cart は current を返し、PUT は reply（既定は成功）を返す */
+/** GET /api/cart は current を返し、PUT は put（既定は成功）を返す */
 const cartApi = (current: ReturnType<typeof cart>, put: (req: StubRequest) => ReturnType<typeof apiError> | { body: unknown } = () => ({ body: current })) =>
   stubApi((req) => (req.method === 'GET' && req.path === '/api/cart' ? { body: current } : req.method === 'PUT' ? put(req) : undefined));
 

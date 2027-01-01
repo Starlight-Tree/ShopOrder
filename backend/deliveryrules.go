@@ -2,7 +2,7 @@ package main
 
 // 宅配の、DB に触れない決まり（純粋な関数）。値は docs/world.md「宅配」と docs/order-flow.md「宅配」。数字は「設計の既定」。
 //   - 時間枠: 30 分。開店から 30 分ごと。最後の枠は、ラストオーダーの時刻に終わるもの。1 店 1 枠 4 件。受付の締めは、枠の開始の「準備 15 分 + リードタイム 30 分」前
-//   - 送料: 区画ごとの基本料。品の小計が free_over 以上なら 0（ちょうどは無料）
+//   - 送料: 区画ごとの基本料。品の小計が free_over_lumi 以上なら 0（ちょうどは無料）
 //   - 暗証コード: 4 桁。集荷で作り、DB には nonce と HMAC のハッシュだけを持つ。5 回間違えたら凍結、有効は集荷から 24 時間
 //   - 配達員の提案: proposers の関数（差し替えられる）。既定の nearest は、最後にいた区画から店の区画までの所要分が小さい順
 
@@ -64,7 +64,7 @@ func slotUnavailableReason(startsAt time.Time, booked, capacity int, now time.Ti
 
 func localDateOf(t time.Time, offsetHours int) dateOnly { return dateOf(t.In(localZone(offsetHours))) }
 
-// deliveryFee は送料。品の小計が free_over 以上なら 0（2,000 ルミちょうどは無料）。
+// deliveryFee は送料。品の小計が freeOver 以上なら 0（2,000 ルミちょうどは無料）。
 func deliveryFee(feeLumi int, freeOver *int, subtotal int) int {
 	if freeOver != nil && subtotal >= *freeOver {
 		return 0

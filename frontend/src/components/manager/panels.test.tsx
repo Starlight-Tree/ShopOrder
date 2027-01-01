@@ -100,7 +100,7 @@ describe('ProductsPanel（商品別・ABC）', () => {
     expect(within(rows[0]!).getByText('オアシスブレンド')).toBeInTheDocument();
     expect(within(rows[0]!).getByText('77.4%', { selector: '[data-label="構成比"]' })).toBeInTheDocument();
     expect(within(rows[2]!).getByText('B')).toBeInTheDocument();
-    expect(screen.getByText('32 杯')).toBeInTheDocument(); // 杯数
+    expect(screen.getByText('32 杯')).toBeInTheDocument();
     expect(screen.getByText('2 / 1 / 0')).toBeInTheDocument(); // A / B / C の品数
   });
   it('売上が無い期間は、空の文', () => {

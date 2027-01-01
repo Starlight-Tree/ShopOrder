@@ -8,7 +8,6 @@ export function parseId(raw: unknown): number | null {
   return Number(raw);
 }
 
-/** 数量 0..20 の整数 */
 export function parseQty(raw: unknown): number | null {
   if (typeof raw !== 'string' || !/^[0-9]{1,2}$/.test(raw)) return null;
   const n = Number(raw);

@@ -55,7 +55,6 @@ export function formatMonthDay(iso: string, timeZone: string = SHOP_TIME_ZONE): 
   return p ? `${Number(p.month)}/${Number(p.day)}（${p.weekday}）` : '';
 }
 
-/** カートの点数（数量の合計） */
 export function cartCount(cart: Pick<Cart, 'lines'> | null): number {
   return cart ? cart.lines.reduce((sum, l) => sum + l.qty, 0) : 0;
 }

@@ -2,7 +2,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { GoogleGenAI } from '@google/genai'
 
-// Vertex AI の Nano Banana 2 Lite（DocuNavi の画像生成ジョブと同じモデル。jobs/image-gen/main.py）
+// Vertex AI の Nano Banana 2 Lite（DocuNavi の画像生成ジョブと同じモデル）
 export const MODEL = 'gemini-3.1-flash-lite-image'
 
 const here = path.dirname(fileURLToPath(import.meta.url))

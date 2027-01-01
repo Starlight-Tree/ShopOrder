@@ -52,7 +52,6 @@ function PayPanel({ order, serverNow, devTools, payAction }: { order: Order; ser
   );
 }
 
-/** 注文の画面: 受け取り番号（大きく）・状態の進み・品・合計・連絡。状態は API の status から描く */
 export function OrderView({
   order,
   serverNow,

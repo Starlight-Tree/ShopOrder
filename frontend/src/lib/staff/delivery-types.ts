@@ -1,4 +1,4 @@
-// 宅配（P2）の、配車・配達員の画面が使う API の形（docs/api.md「宅配（P2）」）。共有の contract.ts は触らないので、ここに足す。
+// 宅配（P2）の、配車・配達員の画面が使う API の形（docs/api.md「宅配（P2）」）。
 // 実行時の import を持たない（クライアントから import type で使う）。
 import type { SlotRef, ZoneRef } from '../types';
 import type { FailureKind } from './types';
@@ -21,7 +21,7 @@ export type StaffDelivery = {
 export type DispatchSuggestion = { courier_id: number; courier_name: string; minutes: number };
 
 /**
- * 配車ボードの注文。宅配だけ。status は ready / assigned / picked_up / delivering / delivery_failed など（宅配の状態は P1 の contract.ts に無い）。
+ * 配車ボードの注文。宅配だけ。status は ready / assigned / picked_up / delivering / delivery_failed など。
  * 画面が使う項目だけ（loader がこの形に詰め替える。API が余計な項目を返しても、ブラウザーへ渡る props には残らない）。
  */
 export type DispatchOrder = {

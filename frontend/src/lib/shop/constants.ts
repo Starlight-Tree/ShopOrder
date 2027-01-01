@@ -6,7 +6,7 @@ export const MAX_LINE_QTY = 20;
 /** カートに入れられる品（変種）の数の上限（too_many_lines） */
 export const MAX_CART_LINES = 30;
 
-/** 1 回の注文の合計の上限（ルミ。over_limit） */
+/** 1 回の注文の品の小計の上限（ルミ。over_limit） */
 export const MAX_ORDER_TOTAL_LUMI = 30_000;
 
 /** 開発用ログイン名を入れる Cookie（値は X-Dev-User に付けて API へ渡す） */

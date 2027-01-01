@@ -5,7 +5,6 @@ import { CategoryTabs } from './CategoryTabs';
 import { MenuGrid } from './MenuGrid';
 import { StorePicker } from './StorePicker';
 
-/** メニュー画面の中身: 店の選択・カテゴリの絞り込み・品のカード */
 export function MenuScreen({ data, category, selectStoreAction, addAction }: { data: MenuPageData; category: Category | null; selectStoreAction: FormAction; addAction: FormAction }) {
   return (
     <>

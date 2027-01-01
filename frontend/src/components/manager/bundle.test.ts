@@ -1,4 +1,4 @@
-// Recharts は、動的 import の先（components/manager/charts/）だけが読む。顧客の画面・スタッフの画面・店長の画面の本体は、静かに読み込まない（初期表示に影響させない）。
+// Recharts は、動的 import の先（components/manager/charts/）だけが読む。顧客の画面・スタッフの画面・店長の画面の本体は、静的に読み込まない（初期表示に影響させない）。
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -29,7 +29,7 @@ describe('Recharts の読み込み', () => {
     expect(lazy.text).toMatch(/dynamic\(\(\) => import\('\.\/charts\/DeliveryMixChart'\), \{ ssr: false/);
     expect(lazy.text).toMatch(/dynamic\(\(\) => import\('\.\/charts\/DurationLineChart'\), \{ ssr: false/);
     const staticImports = sources.filter((s) => /from\s+['"][^'"]*\/charts\/[^'"]+['"]/.test(s.text)).map((s) => s.path);
-    expect(staticImports).toEqual([]); // 静的な import は無い
+    expect(staticImports).toEqual([]);
   });
 
   it('顧客の画面（app/ の manager・staff 以外）は、店長の画面の部品も manager.css も読まない', () => {

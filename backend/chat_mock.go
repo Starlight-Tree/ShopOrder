@@ -1,10 +1,10 @@
 package main
 
 // 模擬の ChatModel（CHAT_MODEL=mock。既定）。決定的な規則ベースで、日本語の注文の言い回しを解釈して、ツールを呼ぶ。
-//   - 乱数・時刻・外部通信を使わない（同じ会話からは、同じ応答）。メニューの知識を持たず、品の特定・価格・在庫は、すべてツール（search_menu など）の結果から取る
+//   - 乱数・外部通信を使わない（同じ会話からは、同じ応答。時刻を使うのは、宅配の枠を調べる日付を決めるところだけ）。メニューの知識を持たず、品の特定・価格・在庫は、すべてツール（search_menu など）の結果から取る
 //   - 作りは「発話ごとの台本」。台本は、ツールを呼び（callTool）、その結果を受け取って、次の呼び出しか最終の文を返す。
 //     reply() は呼ばれるたび、台本を最初から再生し、このターンで済んだツール結果を順に渡して、次の 1 手を返す（モデル自身は状態を持たない）。
-//     Python は生成器（yield）で書いていた。Go では、結果が足りない呼び出しの所で panic(needCall) して、reply が受ける
+//     結果が足りない呼び出しの所で panic(needCall) して、reply が受ける
 //   - 文面に出す価格・合計は、ツール結果の数字だけ（ガードが検査する）。確定を言い切らない（「注文しました」は言わない）
 //   - **限界:** これは「配線」と安全の層を決定的に試すための道具で、実モデルの言語理解・ツール選択・指示への弱さの代わりにはならない。
 //     解釈できるのは、下の規則に書いた言い回しだけ
@@ -61,7 +61,7 @@ type mockSeg struct {
 	core     string // 品名の部分
 	size     string // 空なら指定なし
 	temp     string
-	qty      int // 0 なら指定なし（Python は 0 と None を、どちらも「指定なし」に使う。hasQty は、数字が書かれていたか）
+	qty      int // 0 なら指定なし（hasQty は、数字が書かれていたか）
 	hasQty   bool
 	additive bool
 }
@@ -179,7 +179,7 @@ func foldEqualAt(r []rune, i int, lit string) bool {
 
 var splitWords = []string{"それから", "それと", "あとは", "あと", "ほかに", "それに", "および"}
 
-// splitMatchLen は区切り（_SPLIT）の、位置 i の一致の長さ（無ければ 0）:
+// splitMatchLen は区切りの、位置 i の一致の長さ（無ければ 0）:
 // [、,，。\n] | それから|それと|あとは|あと|ほかに|それに|および | と(?![きこそうい]) | [＋+＆&]
 func splitMatchLen(r []rune, i int) int {
 	if strings.ContainsRune("、,，。\n", r[i]) {
@@ -215,7 +215,7 @@ func splitPieces(text string) []string {
 	return append(pieces, string(r[start:]))
 }
 
-// findSize は _SIZE（(?<![a-zA-Z])([smlSML])(?![a-zA-Z])|(エス|エム|エル)サイズ）の最初の一致。(開始, 終了, サイズ文字) の位置は文字の番号。
+// findSize は (?<![a-zA-Z])([smlSML])(?![a-zA-Z])|(エス|エム|エル)サイズ の最初の一致。(開始, 終了, サイズ文字) の位置は文字の番号。
 func findSize(r []rune) (int, int, string, bool) {
 	for i := range r {
 		if strings.ContainsRune("smlSML", r[i]) && (i == 0 || !isASCIILetter(r[i-1])) && (i+1 >= len(r) || !isASCIILetter(r[i+1])) {
@@ -246,7 +246,7 @@ func findAllMatches(r []rune, matchLen func(r []rune, i int) int) []span {
 	return out
 }
 
-// hotLen は _HOT（ホット(?!サンド)|あったかい|温かい|あたたかい|(?<![a-z])hot(?![a-z])。大文字小文字を区別しない）。
+// hotLen は ホット(?!サンド)|あったかい|温かい|あたたかい|(?<![a-z])hot(?![a-z]) の一致の長さ（大文字小文字を区別しない）。
 func hotLen(r []rune, i int) int {
 	if hasPrefixAt(r, i, "ホット") && !hasPrefixAt(r, i+3, "サンド") {
 		return 3
@@ -262,7 +262,7 @@ func hotLen(r []rune, i int) int {
 	return 0
 }
 
-// iceLen は _ICE（アイス|冷たい|つめたい|冷やし|(?<![a-z])iced?(?![a-z])）。
+// iceLen は アイス|冷たい|つめたい|冷やし|(?<![a-z])iced?(?![a-z]) の一致の長さ。
 func iceLen(r []rune, i int) int {
 	for _, w := range []string{"アイス", "冷たい", "つめたい", "冷やし"} {
 		if hasPrefixAt(r, i, w) {
@@ -296,7 +296,7 @@ func removeSpans(r []rune, spans []span, repl string) string {
 
 func isWordLike(r rune) bool { return unicode.IsDigit(r) || r == '.' || isASCIILetter(r) }
 
-// findBareQty は _QTY_BARE（(?<![\d.A-Za-z])(\d{1,2})(?![\d.A-Za-z])）の最初の一致。
+// findBareQty は (?<![\d.A-Za-z])(\d{1,2})(?![\d.A-Za-z]) の最初の一致。
 func findBareQty(r []rune) (int, int, int, bool) {
 	for i := range r {
 		if !unicode.IsDigit(r[i]) || (i > 0 && isWordLike(r[i-1])) {
@@ -370,7 +370,7 @@ func segmentsOf(text string) []mockSeg {
 	return out
 }
 
-// findOrderID は _RE_ORDER_ID（(?<![A-Za-z0-9])([A-HJ-NP-Za-hj-np-z2-9]{8})(?![A-Za-z0-9])）の最初の一致。
+// findOrderID は (?<![A-Za-z0-9])([A-HJ-NP-Za-hj-np-z2-9]{8})(?![A-Za-z0-9]) の最初の一致。
 func findOrderID(s string) (string, bool) {
 	r := []rune(s)
 	alnum := func(c rune) bool { return isASCIILetter(c) || (c >= '0' && c <= '9') }

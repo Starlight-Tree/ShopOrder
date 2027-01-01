@@ -28,7 +28,6 @@ func localZone(offsetHours int) *time.Location {
 	return time.FixedZone("", offsetHours*3600)
 }
 
-// localNow は店のローカル時刻（タイムゾーンつき）。
 func localNow() time.Time { return utcNow().In(localZone(localUTCOffsetHours())) }
 
 // freezeClock はテスト用: 時刻を固定する。nil で戻す。

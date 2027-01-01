@@ -116,7 +116,6 @@ export function eventText(side: Side, status: string, fulfillment: Fulfillment):
   return pick((side === 'customer' ? CUSTOMER_EVENT : STAFF_EVENT)[status], fulfillment);
 }
 
-/** 連絡を書いた人 */
 export function senderText(side: Side, message: Pick<ThreadMessage, 'from' | 'mine' | 'name'>): string {
   const { from, mine, name } = message;
   if (from === 'store' && side !== 'customer') return mine ? `${name ?? '店'}（自分の店）` : (name ?? '店');
@@ -148,7 +147,6 @@ const QUICK: Record<Side, Phrase[]> = {
   courier: [{ text: 'あと 10 分ほどで着きます' }, { text: '着きました。お願いします' }, { text: '入口が分かりません' }, { text: '少し遅れます' }],
 };
 
-/** よく使う文。店頭の注文には、配達の文を出さない */
 export const quickPhrases = (side: Side, fulfillment: Fulfillment): string[] =>
   QUICK[side].filter((p) => fulfillment === 'delivery' || !p.deliveryOnly).map((p) => p.text);
 

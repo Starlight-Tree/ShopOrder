@@ -42,7 +42,6 @@ func TestWithArgonSlotLimitsConcurrency(t *testing.T) {
 	}
 }
 
-// 上限を入れても、ハッシュの作成と検証は従来どおり合う。
 func TestHashVerifyStillWorksThroughSlot(t *testing.T) {
 	h := hashPassword("pw-1")
 	if !verifyPassword(h, "pw-1") || verifyPassword(h, "pw-2") {
