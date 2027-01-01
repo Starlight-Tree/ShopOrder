@@ -14,7 +14,7 @@ const ITEMS: NavItem[] = [
   { href: '/addresses', label: 'お届け先', match: (p) => p.startsWith('/addresses') },
 ];
 
-export function isActive(pathname: string | null, href: string): boolean {
+function isActive(pathname: string | null, href: string): boolean {
   const item = ITEMS.find((i) => i.href === href);
   return !!item && pathname !== null && item.match(pathname);
 }

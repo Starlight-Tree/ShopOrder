@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { DeliveryStatus } from './delivery-types';
+import type { DeliveryStatus } from '../contract';
 import {
   attemptLabel,
   canMockAdvance,

@@ -243,16 +243,10 @@ type server struct {
 	mux  *http.ServeMux
 }
 
-// extraRoutes は、検証用の経路を足す口（通常のビルドでは nil）。
-var extraRoutes func(s *server)
-
 func newServer(logf func(string, ...any)) *server {
 	s := &server{logf: logf, mux: http.NewServeMux()}
 	s.route("/health", on("GET", s.health))
 	s.routes()
-	if extraRoutes != nil {
-		extraRoutes(s)
-	}
 	return s
 }
 

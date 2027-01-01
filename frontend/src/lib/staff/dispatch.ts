@@ -1,7 +1,8 @@
 // 配車ボードの、画面に依らない部分: 列への振り分け・時刻の文・配達員の選択肢・ラベル。
+import type { DeliveryFailureReason } from '../contract';
 import { formatLumi } from '../format';
 import { parseUtcOffset } from '../utc-offset';
-import type { Courier, DispatchOrder, DispatchSuggestion, FailureReason, SlotRef, StaffDelivery, Zone } from './delivery-types';
+import type { Courier, DispatchOrder, DispatchSuggestion, SlotRef, StaffDelivery, Zone } from './delivery-types';
 
 /** 配車ボードに出す注文の状態（API の `status` の既定と同じ） */
 export const DISPATCH_STATUSES = ['ready', 'assigned', 'picked_up', 'delivering', 'delivery_failed'] as const;
@@ -66,7 +67,7 @@ export function slotLabel(slot: Pick<SlotRef, 'starts_at' | 'ends_at'>, now: str
 
 // ---- ラベル ----
 
-export const FAILURE_LABELS: Record<FailureReason, string> = {
+export const FAILURE_LABELS: Record<DeliveryFailureReason, string> = {
   absent: '不在',
   cannot_receive: '受け取れない',
   other: 'その他',

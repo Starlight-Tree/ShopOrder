@@ -1,7 +1,8 @@
 // 配車ボードのサーバー側の取得。fetch は server-api の apiRequest を通す（テストでは api を差し替える）。
 // 失敗は例外にせず、画面が分けて扱える形（認証切れ・権限なし・その他）で返す（loaders.ts の Loaded と同じ）。
+import type { DeliveryFailureReason } from '../contract';
 import { apiRequest } from '../server-api';
-import type { Courier, DispatchBoardData, DispatchOrder, DispatchSuggestion, FailureReason, StaffDelivery, Zone } from './delivery-types';
+import type { Courier, DispatchBoardData, DispatchOrder, DispatchSuggestion, StaffDelivery, Zone } from './delivery-types';
 import { DISPATCH_STATUSES } from './dispatch';
 import { toLoaded, type Loaded, type StaffApi } from './loaders';
 
@@ -32,7 +33,7 @@ function toDelivery(v: unknown): StaffDelivery | null {
     slot: { id: slot.id, starts_at: slot.starts_at, ends_at: slot.ends_at },
     courier,
     attempt: v.attempt,
-    failure_reason: typeof v.failure_reason === 'string' ? (v.failure_reason as FailureReason) : null,
+    failure_reason: typeof v.failure_reason === 'string' ? (v.failure_reason as DeliveryFailureReason) : null,
   };
 }
 

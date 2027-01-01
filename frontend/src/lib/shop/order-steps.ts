@@ -109,7 +109,6 @@ const CANCEL_REASON: Record<string, string> = {
   payment_declined: 'お支払いに失敗したため',
   payment_timeout: 'お支払いの期限が切れたため',
   customer_request: 'お客様のご希望による取消し',
-  customer: 'お客様のご希望による取消し',
 };
 
 /** 取消しの理由。既知の code は固定の文にする。未知の code（英小文字・数字・_ だけ）は出さない。それ以外は店が書いた文として出す */
